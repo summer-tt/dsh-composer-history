@@ -1,6 +1,10 @@
+import { join } from 'node:path'
 import { defineConfig } from 'vitest/config'
 
+const testDir = process.env.COMPOSER_TEST_DIR
+
 export default defineConfig({
+  ...(testDir && { cacheDir: join(testDir, 'cache') }),
   test: {
     include: ['tests/**/*.spec.ts'],
     environment: 'node',
@@ -10,6 +14,7 @@ export default defineConfig({
     },
     coverage: {
       provider: 'v8',
+      ...(testDir && { reportsDirectory: join(testDir, 'coverage') }),
       // The unit-tested behavior surface. The wiring layer
       // (src/client/index.ts) and the host halves are exercised by the
       // built-bundle smoke test through lib/, which v8 instrumentation

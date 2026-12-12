@@ -7,13 +7,13 @@
  * the real host composer shape (the L3 counterpart of the CP-7 wiring
  * regression, which exercises src/ directly).
  *
- * The test scripts build before Vitest starts so parallel workers only read lib/.
+ * The test scripts build before Vitest starts so parallel workers read the same complete bundle.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const bundle = readFileSync(resolve(process.cwd(), 'lib/client.js'), 'utf8')
+const bundle = readFileSync(resolve(process.env.COMPOSER_TEST_DIR ?? 'lib', 'client.js'), 'utf8')
 
 interface LoaderHandoff {
   id: string

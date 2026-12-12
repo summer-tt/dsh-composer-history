@@ -31,6 +31,18 @@ const configPath = resolve(configArgument)
 const configRequire = createRequire(resolve(import.meta.dirname, '../package.json'))
 
 const ctx = new Context()
+// Cordis logs a failed plugin activation and settles the Loader normally.
+// Report only schema issues, separately from import or lifecycle failures.
+const validationIssues = []
+ctx.logger.exporter({
+  export({ args }) {
+    for (const error of args) {
+      if (error?.name === 'ValidationError' && Array.isArray(error.issues)) {
+        validationIssues.push(...error.issues.map(({ path, message }) => ({ path, message })))
+      }
+    }
+  },
+})
 try {
   ctx.baseUrl = `${pathToFileURL(dirname(configPath)).href}/`
   // The host half soft-injects `settings`; the abstract npm `dsh-settings`
@@ -66,6 +78,9 @@ try {
   // and that fiber's effective (live) Config is the form's field set: the
   // composition config (cordis.yml) resolved into stable references the
   // browser half reads through `ctx.configForms.get(entryId)`.
+  if (claims.length === 0 && validationIssues.length > 0) {
+    throw new Error(`DSH_LOADER_VALIDATION ${JSON.stringify(validationIssues)}`)
+  }
   if (claims.length !== 1) {
     throw new Error(`Loader composition: expected exactly one settings presentation claim, got ${claims.length}`)
   }
@@ -85,7 +100,7 @@ try {
   process.stdout.write(`DSH_LOADER_RESULT ${JSON.stringify({ maxHistory })}`)
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
-  process.exit(1)
+  process.exitCode = 1
 } finally {
   await ctx.fiber.dispose()
 }

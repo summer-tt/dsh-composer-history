@@ -170,14 +170,14 @@
     "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json && tsdown && node scripts/fix-dts.mjs",
     "typecheck": "tsc --noEmit",
     "typecheck:ci": "tsc -p tsconfig.ci.json --noEmit",
-    "test": "pnpm run build && vitest run",
-    "test:watch": "pnpm run build && vitest",
-    "test:coverage": "pnpm run test --coverage",
+    "test": "node scripts/test.mjs run",
+    "test:watch": "node scripts/test.mjs",
+    "test:coverage": "pnpm run build && vitest run --coverage",
     "lint": "oxlint",
     "check:readmes": "node scripts/check-readmes.mjs",
     "verify:pack": "node scripts/verify-pack.mjs",
     "prepare": "pnpm run build",
-    "prepublishOnly": "pnpm run check:readmes && pnpm run test"
+    "prepublishOnly": "pnpm run check:readmes && pnpm run build && vitest run"
   },
   "license": "Apache-2.0",
   "funding": {

@@ -23,7 +23,7 @@ import { SETTINGS_ENTRY_ID } from '../src/index.ts'
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const runner = join(repositoryRoot, 'scripts', 'loader-runner.mjs')
-const builtEntry = join(repositoryRoot, 'lib', 'index.js')
+const builtEntry = resolve(repositoryRoot, process.env.COMPOSER_TEST_DIR ?? 'lib', 'index.js')
 
 /** One cordis.yml: just the plugin row with config (the runner fakes settings). */
 function configFor(pluginRow: string, configLines: string[] = []): string {
@@ -97,17 +97,16 @@ describe('real Loader composition', () => {
     expect((JSON.parse(marker![1]!) as { maxHistory: number }).maxHistory).toBe(123)
   })
 
-  it('rejects an out-of-range maxHistory through the Loader schema', () => {
-    const configPath = join(temporaryRoot, 'invalid-max-history.yml')
-    writeFileSync(configPath, configFor(pathToFileURL(builtEntry).href, ['maxHistory: -1']))
+  it.each([
+    ['maxHistory', '-1', 'number >= 0', '-1'],
+    ['historyScope', 'universe', '"session" | "workspace"', '"universe"'],
+  ])('rejects invalid %s through the Loader schema', (field, value, rule, received) => {
+    const configPath = join(temporaryRoot, `invalid-${field}.yml`)
+    writeFileSync(configPath, configFor(pathToFileURL(builtEntry).href, [`${field}: ${value}`]))
     const evidence = runLoader(configPath)
-    expect(evidence.status, `invalid config unexpectedly mounted:\n${evidence.stderr}`).not.toBe(0)
-  })
-
-  it('rejects an invalid historyScope through the Loader schema', () => {
-    const configPath = join(temporaryRoot, 'invalid-scope.yml')
-    writeFileSync(configPath, configFor(pathToFileURL(builtEntry).href, ['historyScope: universe']))
-    const evidence = runLoader(configPath)
-    expect(evidence.status, `invalid config unexpectedly mounted:\n${evidence.stderr}`).not.toBe(0)
+    expect(evidence.signal).toBeNull()
+    expect(evidence.status, evidence.stderr).toBe(1)
+    const issues = [{ path: [field], message: `$.${field} expected ${rule} but got ${received}` }]
+    expect(evidence.stderr.trim()).toBe(`DSH_LOADER_VALIDATION ${JSON.stringify(issues)}`)
   })
 })
