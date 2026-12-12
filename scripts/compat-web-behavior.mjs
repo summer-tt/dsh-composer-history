@@ -83,7 +83,7 @@ scroll.appendChild(plainDiv)
 assert(module.composerOf(plainDiv) === undefined, 'non-composer target inside the scrollport must pass through')
 const legacy = doc.createElement('textarea')
 scroll.appendChild(legacy)
-assert(module.composerOf(legacy) === legacy, 'legacy textarea composer inside the scrollport must keep matching')
+assert(module.composerOf(legacy) === undefined, 'textarea inside the scrollport must pass through')
 
 // Text + caret faces round-trip on the contenteditable surface.
 composer.textContent = 'alpha\nbeta'
@@ -111,7 +111,7 @@ const fakeCtx = {
     if (name === 'sessions') {
       return {
         list: {
-          getSnapshot: () => ({ current: 's1', ids: ['s1'], byId: { s1: { title: 't', blank: false } } }),
+          getSnapshot: () => ({ ids: ['s1'], byId: { s1: { title: 't', blank: false, retainedBy: { mainView: 1 } } } }),
           subscribe: () => () => {},
         },
         scope: () => actx,

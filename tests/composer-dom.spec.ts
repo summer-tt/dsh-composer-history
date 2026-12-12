@@ -16,16 +16,6 @@ function hostComposer(contenteditable = 'true'): { composer: ComposerElement; sc
   return { composer, scroll }
 }
 
-/** The legacy host shape (harness <= 0.1.1-rc.2): a textarea inside `[data-input-scroll]`. */
-function legacyTextarea(): { composer: HTMLTextAreaElement; scroll: HTMLElement } {
-  const composer = document.createElement('textarea')
-  const scroll = document.createElement('div')
-  scroll.setAttribute('data-input-scroll', '')
-  scroll.appendChild(composer)
-  document.body.appendChild(scroll)
-  return { composer, scroll }
-}
-
 afterEach(() => {
   document.body.innerHTML = ''
 })
@@ -83,9 +73,10 @@ describe('composerOf identity', () => {
     expect(composerOf(composer.firstChild)).toBeUndefined()
   })
 
-  it('keeps the legacy textarea composer inside the scrollport matching', () => {
-    const { composer } = legacyTextarea()
-    expect(composerOf(composer)).toBe(composer)
+  it('ignores textareas even inside the scrollport', () => {
+    const { scroll } = hostComposer()
+    const other = scroll.appendChild(document.createElement('textarea'))
+    expect(composerOf(other)).toBeUndefined()
   })
 })
 
@@ -111,12 +102,6 @@ describe('composerText', () => {
   it('reads an empty surface as empty text', () => {
     const { composer } = hostComposer()
     expect(composerText(composer)).toBe('')
-  })
-
-  it('reads the legacy textarea value', () => {
-    const { composer } = legacyTextarea()
-    composer.value = 'typed'
-    expect(composerText(composer)).toBe('typed')
   })
 })
 
@@ -191,15 +176,6 @@ describe('composerCaret and setComposerCaret', () => {
     other.textContent = 'zzz'
     document.body.appendChild(other)
     setComposerCaret(other, 1)
-    expect(composerCaret(composer)).toBeUndefined()
-  })
-
-  it('keeps the legacy textarea face (value + selection range)', () => {
-    const { composer } = legacyTextarea()
-    composer.value = 'legacy'
-    setComposerCaret(composer, 4)
-    expect(composerCaret(composer)).toBe(4)
-    composer.setSelectionRange(0, 2)
     expect(composerCaret(composer)).toBeUndefined()
   })
 })

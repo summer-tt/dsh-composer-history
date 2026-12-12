@@ -34,7 +34,7 @@ describe('wiring lifecycle (C1: fiber dispose)', () => {
     let wiringDispose: (() => void) | undefined
     const sessions = {
       list: {
-        getSnapshot: () => ({ current: undefined, ids: [], byId: {} }),
+        getSnapshot: () => ({ ids: [], byId: {} }),
         subscribe: (): (() => void) => () => { listUnsubscribed = true },
       },
     }

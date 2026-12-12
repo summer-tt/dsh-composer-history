@@ -165,19 +165,19 @@
     "@deepseek-ai/dsh-working-directory": "0.3.0-alpha.1"
   },
   "scripts": {
-    "coverage": "vitest run --coverage",
-    "check": "pnpm run lint && pnpm run typecheck && pnpm test && pnpm run typecheck:ci && pnpm run build && pnpm run check:readmes && pnpm run verify:pack && pnpm run test:coverage",
+    "coverage": "pnpm run test:coverage",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run typecheck:ci && pnpm run test:coverage && pnpm run check:readmes && pnpm run verify:pack",
     "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json && tsdown && node scripts/fix-dts.mjs",
     "typecheck": "tsc --noEmit",
     "typecheck:ci": "tsc -p tsconfig.ci.json --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
+    "test": "pnpm run build && vitest run",
+    "test:watch": "pnpm run build && vitest",
+    "test:coverage": "pnpm run test --coverage",
     "lint": "oxlint",
     "check:readmes": "node scripts/check-readmes.mjs",
     "verify:pack": "node scripts/verify-pack.mjs",
     "prepare": "pnpm run build",
-    "prepublishOnly": "pnpm run check:readmes && pnpm run build && pnpm run test"
+    "prepublishOnly": "pnpm run check:readmes && pnpm run test"
   },
   "license": "Apache-2.0",
   "funding": {

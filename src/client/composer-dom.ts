@@ -2,13 +2,7 @@
  * Contenteditable composer DOM face: the identity, text, and caret helpers
  * the wiring (index.ts) and the interception core (interceptor.ts) share.
  *
- * Since harness commit b519cb87b0 (an ancestor of the published
- * 0.1.2-alpha.5 / 0.1.2-rc.1 lines) the web composer is a Lexical
- * contenteditable div — `div[data-composer-input]` inside the
- * `[data-input-scroll]` scrollport — instead of a `<textarea>`. The legacy
- * textarea composer (inside `[data-input-scroll]` on harness lines up to
- * 0.1.1-rc.2) stays supported through the same helpers, while textareas
- * outside the scrollport are negative cases that pass through untouched.
+ * Only the Lexical contenteditable inside the input scrollport owns recall.
  *
  * Text reads prefer `innerText` (rendered text: `<br>` line breaks count as
  * '\n') and fall back to a deterministic node walk where innerText is
@@ -17,7 +11,7 @@
  * writes carets back, so both faces round-trip in either environment.
  */
 
-/** The composer surface this plugin matches: a contenteditable div (or legacy textarea). */
+/** Editable surface of the Lexical composer. */
 export type ComposerElement = HTMLElement
 
 /** Whether an element is an editable composer surface (contenteditable "true"/inherit, not "false"). */
@@ -51,13 +45,11 @@ function walkedText(node: Node): string {
 /**
  * The composer behind an event target, or undefined when the target is not
  * a composer. Matches the contenteditable surface anchored on
- * `[data-composer-input]` inside `[data-input-scroll]` (harness
- * 0.1.2-alpha.5 / 0.1.2-rc.1 and later), plus the legacy textarea composer
- * inside `[data-input-scroll]` (harness up to 0.1.1-rc.2). Every other
- * target — plain textareas, inert `[data-composer-input]` surfaces
+ * `[data-composer-input]` inside `[data-input-scroll]`. Other targets such as
+ * textareas, inert `[data-composer-input]` surfaces
  * (contenteditable="false", the no-session workspace-trigger state),
  * contenteditable elements without the anchor, and targets without the
- * scrollport ancestor — passes through.
+ * scrollport ancestor pass through.
  * @param target - the keyboard/input event target.
  * @returns the composer element, or undefined.
  */
@@ -67,20 +59,15 @@ export function composerOf(target: EventTarget | null): ComposerElement | undefi
   if (editable instanceof HTMLElement && editable.closest('[data-input-scroll]') !== null && isEditableSurface(editable)) {
     return editable
   }
-  // Legacy textarea-era composer (harness <= 0.1.1-rc.2): the textarea
-  // inside the scrollport. Textareas anywhere else stay negative cases.
-  if (target instanceof HTMLTextAreaElement && target.closest('[data-input-scroll]') !== null) return target
   return undefined
 }
 
 /**
  * The draft text of a composer surface.
  * @param composer - the composer element.
- * @returns the current text (the textarea value on the legacy face; the
- *   rendered contenteditable text otherwise).
+ * @returns the rendered contenteditable text.
  */
 export function composerText(composer: ComposerElement): string {
-  if (composer instanceof HTMLTextAreaElement) return composer.value
   if (typeof composer.innerText === 'string') return composer.innerText
   return walkedText(composer)
 }
@@ -93,9 +80,6 @@ export function composerText(composer: ComposerElement): string {
  * @returns the character offset, or undefined.
  */
 export function composerCaret(composer: ComposerElement): number | undefined {
-  if (composer instanceof HTMLTextAreaElement) {
-    return composer.selectionEnd === composer.selectionStart ? composer.selectionStart : undefined
-  }
   const selection = composer.ownerDocument.getSelection()
   if (selection === null || selection.rangeCount === 0) return undefined
   const range = selection.getRangeAt(0)
@@ -148,11 +132,6 @@ function caretOffsetBefore(root: Node, container: Node, offset: number): number 
  * @param offset - the character offset (clamped).
  */
 export function setComposerCaret(composer: ComposerElement, offset: number): void {
-  if (composer instanceof HTMLTextAreaElement) {
-    const clamped = Math.max(0, Math.min(offset, composer.value.length))
-    composer.setSelectionRange(clamped, clamped)
-    return
-  }
   const doc = composer.ownerDocument
   const selection = doc.getSelection()
   if (selection === null) return

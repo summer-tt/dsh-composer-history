@@ -6,9 +6,8 @@
  * boundaries are recovered by binary-searching rect tops, which produces
  * the {@link VisualLineSpan} list consumed by the pure edge predicates.
  *
- * The composer surface is the contenteditable div (`data-composer-input`)
- * since harness 0.1.2-alpha.5 / 0.1.2-rc.1 (and the legacy textarea on
- * older lines); the mirror copies that element's computed box, so the wrap
+ * The mirror copies the computed box of the contenteditable composer
+ * (`data-composer-input`), so the wrap
  * width derives from the same width/padding/border the surface renders
  * with. On the Lexical composer the measured spans stay best-effort — the
  * suite cannot verify real layout-engine geometry (jsdom has none), which

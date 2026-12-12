@@ -86,13 +86,7 @@ interface SessionEventWindowFace {
 }
 
 /**
- * Structural face of the client sessions service this plugin reads (list
- * snapshots and agent scoping). Declared locally because the owning
- * service's type lives in packages that publish differently across host
- * lines (the removed `dsh-client-runtime` on 0.1.1-rc.2, the
- * session-controller domain on 0.1.2-alpha.1); the runtime contract is
- * structural and read through `ctx.get` without a dependency edge. Session
- * history no longer comes from here (see ./session-nodes.ts).
+ * Structural subset read through ctx.get. History comes from the Chat target.
  */
 interface SessionsFace {
   readonly list: {
@@ -103,14 +97,7 @@ interface SessionsFace {
   scope(id: string): ClientContext | undefined
 }
 
-/**
- * One sessions-list snapshot (fields the wiring reads). `current` was removed
- * on the 0.1.6 line (B5) and is kept optional for older hosts; the main-view
- * session is derived from the retention facts instead.
- */
 interface SessionsListSnapshot {
-  /** @deprecated Removed on the 0.1.6 line; older hosts still publish it. */
-  readonly current?: string
   readonly ids: readonly string[]
   readonly byId?: Record<string, {
     cwd?: string
@@ -122,16 +109,12 @@ interface SessionsListSnapshot {
 }
 
 /**
- * The current session id. On the 0.1.6 line `SessionListState.current` is gone,
- * so the session retained by the main view is derived from the snapshot's
- * retention facts (upstream `ui-session` pattern); older hosts keep publishing
- * `current`, which wins when present so both lines agree.
+ * Resolve the session retained by the main view.
  * @param list - the sessions list face.
  * @returns the current session id, or undefined when no session is retained.
  */
 function currentSessionIdOf(list: SessionsFace['list']): string | undefined {
   const snapshot = list.getSnapshot()
-  if (snapshot.current !== undefined) return String(snapshot.current)
   const entries = snapshot.byId
   if (entries === undefined) return undefined
   for (const [id, entry] of Object.entries(entries)) {

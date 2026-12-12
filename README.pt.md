@@ -337,7 +337,7 @@ Quatro chaves `localStorage` locais do navegador: `dsh.composer-history.v1` (his
 <details>
 <summary>E se o host mudar o DOM do compositor? Falha em silêncio?</summary>
 
-Sim — é a limitação conhecida nº 1. A interceptação ancora em DOM privado do host: o `div[data-composer-input]` contenteditable dentro de `[data-input-scroll]` (mais o compositor textarea legado em linhas até 0.1.1-rc.2). Isso não é uma API publicada (a proposta upstream C3 registra que plugins só podem adivinhar o DOM do host), então uma mudança futura do DOM pode quebrar a interceptação em silêncio. O smoke jsdom do fluxo compat reafirma essa face contra o bundle empacotado, mantendo a regressão fora dos lançamentos.
+Sim — é a limitação conhecida nº 1. A interceptação ancora em DOM privado do host: o `div[data-composer-input]` contenteditable dentro de `[data-input-scroll]`. Isso não é uma API publicada (a proposta upstream C3 registra que plugins só podem adivinhar o DOM do host), então uma mudança futura do DOM pode quebrar a interceptação em silêncio. O smoke jsdom do fluxo compat reafirma essa face contra o bundle empacotado, mantendo a regressão fora dos lançamentos.
 
 </details>
 
@@ -378,7 +378,7 @@ Não. Recall, carregamento de snippets, preenchimento de templates e o preenchim
 
 ## Limitações conhecidas
 
-- **Face DOM do compositor.** A interceptação ancora em DOM privado do host: o `div[data-composer-input]` contenteditable dentro de `[data-input-scroll]` (harness 0.1.2-alpha.5 / 0.1.2-rc.1 e posteriores); o compositor textarea legado dentro de `[data-input-scroll]` (linhas até 0.1.1-rc.2) continua casando. Essa forma não é uma API publicada (a proposta upstream C3 registra que plugins só podem adivinhar o DOM do host), então uma mudança futura do DOM pode quebrar a interceptação em silêncio — o smoke jsdom do fluxo compat reafirma a face contra o bundle empacotado.
+- **Face DOM do compositor.** A interceptação ancora em DOM privado do host: o `div[data-composer-input]` contenteditable dentro de `[data-input-scroll]` (harness 0.1.2-alpha.5 / 0.1.2-rc.1 e posteriores). Essa forma não é uma API publicada (a proposta upstream C3 registra que plugins só podem adivinhar o DOM do host), então uma mudança futura do DOM pode quebrar a interceptação em silêncio — o smoke jsdom do fluxo compat reafirma a face contra o bundle empacotado.
 - **Linhas lógicas vs visuais.** O `logical` padrão usa `\n` (uma mensagem longa com quebra automática conta como uma linha); `visual` mede as quebras reais com um mirror oculto que copia a caixa calculada da superfície contenteditable (busca binária O(linhas·log n) por checagem de borda, memoizada por rascunho/largura). A medição do mirror precisa de um motor de layout real — a matemática pura de spans é testada em unidade, e os spans medidos no compositor Lexical continuam best-effort (`logical` segue como padrão).
 - **O histórico persistido é por navegador.** O armazenamento vive no `localStorage` de uma origem; nunca sincroniza entre navegadores ou máquinas. Cargas corrompidas são reiniciadas em silêncio.
 - **A pilha de desfazer inclui transações de recall.** Cada preenchimento/restauração é uma transação `setDraft` no log de desfazer da máquina de entrada; Ctrl+Z volta pelas recuperações. A correção fina precisa que o upstream exponha o edit-range.
@@ -415,7 +415,7 @@ O único ponto de acoplamento é o DOM privado do host (`div[data-composer-input
 
 A metade do navegador se apoia nos pacotes cliente publicados (`dsh-client-ui-conversation`, `dsh-client-ui-input-trigger`, `dsh-client-ui-settings`) e no `Context` do cordis; já não depende do pacote `dsh-client-runtime` removido, então a superfície cliente também se alinha com hosts `0.1.2-rc.1`.
 
-A interceptação ancora no DOM do compositor web: a superfície contenteditable `div[data-composer-input]` dentro de `[data-input-scroll]` (o compositor Lexical enviado desde 0.1.2-alpha.5 / 0.1.2-rc.1), com o compositor textarea legado dentro de `[data-input-scroll]` (linhas de harness até 0.1.1-rc.2) ainda casando; textareas de outros lugares passam. O smoke de comportamento web em jsdom do fluxo compat verifica essa face de identidade/texto/cursor contra o bundle empacotado.
+A interceptação ancora no DOM do compositor web: a superfície contenteditable `div[data-composer-input]` dentro de `[data-input-scroll]` (o compositor Lexical enviado desde 0.1.2-alpha.5 / 0.1.2-rc.1). O smoke de comportamento web em jsdom do fluxo compat verifica essa face de identidade/texto/cursor contra o bundle empacotado.
 
 0.1.2-rc.1 (adaptado em 2026-09-04): o envelope de sessão mantém seu campo ignorable apenas por compatibilidade de leitura de logs guardados — `Session.append` continua sem poder carimbá-lo, então o comportamento do gate de auditoria não muda. Verificado em 2026-09-06 contra o checkout master `dsh-v0.1.7-alpha.1` (cadeia completa de gates + smoke de instalação de perfil).
 

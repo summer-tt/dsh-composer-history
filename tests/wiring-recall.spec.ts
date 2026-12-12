@@ -80,6 +80,10 @@ function chatTarget(nodes: readonly ConversationNode[]) {
   }
 }
 
+function mainSession() {
+  return { ids: ['s1'], byId: { s1: { title: 't', blank: false, retainedBy: { mainView: 1 } } } }
+}
+
 /** Sessions-list double: a mutable snapshot plus manual notification. */
 function sessionsList(initial: {
   current?: string | undefined
@@ -160,7 +164,7 @@ describe('Chat-target history wiring (CP-7)', () => {
   })
 
   it('cold install: subscribes (activating the target) before the first read', () => {
-    const list = sessionsList({ current: 's1', ids: ['s1'], byId: { s1: { title: 't', blank: false } } })
+    const list = sessionsList(mainSession())
     const chat = chatTarget([hello])
     const h = harness(list, { s1: chat })
 
@@ -175,10 +179,11 @@ describe('Chat-target history wiring (CP-7)', () => {
     const event = pressArrowUp(composer)
     expect(event.defaultPrevented).toBe(true)
     expect(h.setDraft).toHaveBeenCalledWith('hello')
+    h.dispose()
   })
 
   it('boots with field references and recalls raw messages from a dual-shape Chat target', () => {
-    const list = sessionsList({ current: 's1', ids: ['s1'] })
+    const list = sessionsList(mainSession())
     const chat = chatTarget([hello])
     const h = harness(list, { s1: chat })
     const bootConfig = { recallWithDraft: { get: () => 'save' }, maxHistory: { get: () => 500 } }
@@ -191,7 +196,7 @@ describe('Chat-target history wiring (CP-7)', () => {
   })
 
   it('late mount: re-targets when the current Session arrives after install', () => {
-    const list = sessionsList({ current: undefined, ids: [], byId: {} })
+    const list = sessionsList({ ids: [], byId: {} })
     const chat = chatTarget([hello])
     const h = harness(list, { s1: chat })
     apply(h.ctx as unknown as Parameters<typeof apply>[0])
@@ -199,21 +204,19 @@ describe('Chat-target history wiring (CP-7)', () => {
 
     // The sessions list publishes the current Session: the list subscription
     // must reconcile against the newly addressable Chat target.
-    list.set({ current: 's1', ids: ['s1'], byId: { s1: { title: 't', blank: false } } })
+    list.set(mainSession())
     expect(chat.activated()).toBe(true)
     expect(loadEntries(localStorage, STORE_KEY)).toEqual(['hello'])
 
     const composer = composerElement()
     expect(pressArrowUp(composer).defaultPrevented).toBe(true)
     expect(h.setDraft).toHaveBeenCalledWith('hello')
+    h.dispose()
   })
 
-  it('derives the current session from the main-view retention when `current` is gone (B5)', () => {
-    // The 0.1.6 line removed SessionListState.current: the snapshot only
-    // carries retention facts, so the wiring must pick the session the main
-    // view holds (retainedBy.mainView > 0) instead of degrading to undefined.
+  it('ignores a stale current field when another session owns the main view', () => {
     const list = sessionsList({
-      current: undefined,
+      current: 's1',
       ids: ['s1', 's2'],
       byId: { s1: { title: 'other', blank: false }, s2: { title: 'main', blank: false, retainedBy: { mainView: 1 } } },
     })
@@ -229,7 +232,7 @@ describe('Chat-target history wiring (CP-7)', () => {
   })
 
   it.each([undefined, false, true])('only shows a live compaction notice when configured (%s)', (showCompactionNotice) => {
-    const list = sessionsList({ current: 's1', ids: ['s1'], byId: { s1: { title: 't', blank: false } } })
+    const list = sessionsList(mainSession())
     const chat = chatTarget([hello])
     const h = harness(list, { s1: chat })
     const config = showCompactionNotice === undefined ? {} : { showCompactionNotice }
@@ -242,7 +245,7 @@ describe('Chat-target history wiring (CP-7)', () => {
   })
 
   it('keeps a checkpoint from synchronous Chat activation silent', () => {
-    const list = sessionsList({ current: 's1', ids: ['s1'] })
+    const list = sessionsList(mainSession())
     const h = harness(list, { s1: chatTarget([hello, checkpoint]) })
     try {
       apply(h.ctx as unknown as Parameters<typeof apply>[0], { showCompactionNotice: true })
@@ -251,7 +254,7 @@ describe('Chat-target history wiring (CP-7)', () => {
   })
 
   it.each(['replace', 'prepend'] as const)('keeps a history %s silent after an empty checkpoint baseline', (kind) => {
-    const list = sessionsList({ current: 's1', ids: ['s1'] })
+    const list = sessionsList(mainSession())
     const recent = N({ kind: 'user', seq: 9, content: [{ type: 'text', text: 'recent' }] })
     const chat = chatTarget(kind === 'replace' ? [] : [recent])
     const h = harness(list, { s1: chat })
@@ -273,7 +276,7 @@ describe('Chat-target history wiring (CP-7)', () => {
       const notice = createNotice(deps)!
       return { ...notice, show(info) { shown(info.seq); notice.show(info) } }
     })
-    const session = (current: string) => ({ current, ids: ['s1', 's2'] })
+    const session = (id: string) => ({ ids: ['s1', 's2'], byId: { [id]: { retainedBy: { mainView: 1 } } } })
     const list = sessionsList(session('s1'))
     const s1 = chatTarget([hello])
     const s2 = chatTarget([hello])
@@ -299,7 +302,7 @@ describe('Chat-target history wiring (CP-7)', () => {
   })
 
   it('dispose drops the Chat-target and list subscriptions', () => {
-    const list = sessionsList({ current: 's1', ids: ['s1'], byId: { s1: { title: 't', blank: false } } })
+    const list = sessionsList(mainSession())
     const chat = chatTarget([hello])
     const h = harness(list, { s1: chat })
     apply(h.ctx as unknown as Parameters<typeof apply>[0])

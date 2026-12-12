@@ -11,7 +11,7 @@
  * @module dsh-composer-history/tests/composition.spec
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -34,26 +34,29 @@ function configFor(pluginRow: string, configLines: string[] = []): string {
   ].join('\n')
 }
 
-function run(command: string, args: string[], cwd: string, shell = false, timeout = 120_000) {
-  const result = spawnSync(command, args, {
-    cwd,
-    encoding: 'utf8',
-    env: { ...process.env },
-    timeout,
-    shell,
-  })
-  if (result.error !== undefined) throw result.error
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr }
-}
-
 const temporaryRoot = mkdtempSync(join(tmpdir(), 'dsh-composer-history-loader-'))
 
-beforeAll(() => {
-  const build = run('pnpm', ['run', 'build'], repositoryRoot, process.platform === 'win32')
-  if (build.status !== 0) {
-    throw new Error(`pnpm run build failed (${String(build.status)})\nstdout:\n${build.stdout}\nstderr:\n${build.stderr}`)
-  }
-}, 180_000)
+function runLoader(configPath: string) {
+  const result = spawnSync(process.execPath, [runner, configPath], {
+    cwd: temporaryRoot,
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH,
+      HOME: temporaryRoot,
+      USERPROFILE: temporaryRoot,
+      TMPDIR: temporaryRoot,
+      TMP: temporaryRoot,
+      TEMP: temporaryRoot,
+      DSH_HOME: join(temporaryRoot, 'dsh'),
+      DSH_AGENTS_HOME: join(temporaryRoot, 'agents'),
+      GIT_CONFIG_NOSYSTEM: '1',
+      NO_PROXY: '*',
+    },
+    timeout: 120_000,
+  })
+  if (result.error !== undefined) throw result.error
+  return result
+}
 
 afterAll(() => {
   rmSync(temporaryRoot, { recursive: true, force: true })
@@ -87,7 +90,7 @@ describe('real Loader composition', () => {
   it('claims the generated settings form and honors the config through the Loader', () => {
     const configPath = join(temporaryRoot, 'valid.yml')
     writeFileSync(configPath, configFor(pathToFileURL(builtEntry).href, ['maxHistory: 123']))
-    const evidence = run(process.execPath, [runner, configPath], repositoryRoot)
+    const evidence = runLoader(configPath)
     expect(evidence.status, `stdout:\n${evidence.stdout}\nstderr:\n${evidence.stderr}`).toBe(0)
     expect(evidence.stdout).toMatch(/DSH_LOADER_RESULT/u)
     const marker = evidence.stdout.match(/DSH_LOADER_RESULT (.+)$/mu)
@@ -97,14 +100,14 @@ describe('real Loader composition', () => {
   it('rejects an out-of-range maxHistory through the Loader schema', () => {
     const configPath = join(temporaryRoot, 'invalid-max-history.yml')
     writeFileSync(configPath, configFor(pathToFileURL(builtEntry).href, ['maxHistory: -1']))
-    const evidence = run(process.execPath, [runner, configPath], repositoryRoot)
+    const evidence = runLoader(configPath)
     expect(evidence.status, `invalid config unexpectedly mounted:\n${evidence.stderr}`).not.toBe(0)
   })
 
   it('rejects an invalid historyScope through the Loader schema', () => {
     const configPath = join(temporaryRoot, 'invalid-scope.yml')
     writeFileSync(configPath, configFor(pathToFileURL(builtEntry).href, ['historyScope: universe']))
-    const evidence = run(process.execPath, [runner, configPath], repositoryRoot)
+    const evidence = runLoader(configPath)
     expect(evidence.status, `invalid config unexpectedly mounted:\n${evidence.stderr}`).not.toBe(0)
   })
 })

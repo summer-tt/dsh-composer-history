@@ -2,13 +2,7 @@
  * Contenteditable composer DOM face: the identity, text, and caret helpers
  * the wiring (index.ts) and the interception core (interceptor.ts) share.
  *
- * Since harness commit b519cb87b0 (an ancestor of the published
- * 0.1.2-alpha.5 / 0.1.2-rc.1 lines) the web composer is a Lexical
- * contenteditable div — `div[data-composer-input]` inside the
- * `[data-input-scroll]` scrollport — instead of a `<textarea>`. The legacy
- * textarea composer (inside `[data-input-scroll]` on harness lines up to
- * 0.1.1-rc.2) stays supported through the same helpers, while textareas
- * outside the scrollport are negative cases that pass through untouched.
+ * Only the Lexical contenteditable inside the input scrollport owns recall.
  *
  * Text reads prefer `innerText` (rendered text: `<br>` line breaks count as
  * '\n') and fall back to a deterministic node walk where innerText is
@@ -16,18 +10,16 @@
  * document order so offsets line up with the text face; the same walk
  * writes carets back, so both faces round-trip in either environment.
  */
-/** The composer surface this plugin matches: a contenteditable div (or legacy textarea). */
+/** Editable surface of the Lexical composer. */
 export type ComposerElement = HTMLElement;
 /**
  * The composer behind an event target, or undefined when the target is not
  * a composer. Matches the contenteditable surface anchored on
- * `[data-composer-input]` inside `[data-input-scroll]` (harness
- * 0.1.2-alpha.5 / 0.1.2-rc.1 and later), plus the legacy textarea composer
- * inside `[data-input-scroll]` (harness up to 0.1.1-rc.2). Every other
- * target — plain textareas, inert `[data-composer-input]` surfaces
+ * `[data-composer-input]` inside `[data-input-scroll]`. Other targets such as
+ * textareas, inert `[data-composer-input]` surfaces
  * (contenteditable="false", the no-session workspace-trigger state),
  * contenteditable elements without the anchor, and targets without the
- * scrollport ancestor — passes through.
+ * scrollport ancestor pass through.
  * @param target - the keyboard/input event target.
  * @returns the composer element, or undefined.
  */
@@ -35,8 +27,7 @@ export declare function composerOf(target: EventTarget | null): ComposerElement 
 /**
  * The draft text of a composer surface.
  * @param composer - the composer element.
- * @returns the current text (the textarea value on the legacy face; the
- *   rendered contenteditable text otherwise).
+ * @returns the rendered contenteditable text.
  */
 export declare function composerText(composer: ComposerElement): string;
 /**

@@ -337,7 +337,7 @@ Cuatro claves `localStorage` locales del navegador: `dsh.composer-history.v1` (h
 <details>
 <summary>¿Qué pasa si el host cambia el DOM del compositor? ¿Falla en silencio?</summary>
 
-Sí — es la limitación conocida nº 1. La interceptación se ancla en DOM privado del host: el `div[data-composer-input]` contenteditable dentro de `[data-input-scroll]` (más el compositor textarea heredado en líneas hasta 0.1.1-rc.2). No es una API publicada (la propuesta upstream C3 registra que los plugins solo pueden adivinar el DOM del host), así que un cambio futuro del DOM puede romper la interceptación en silencio. El smoke jsdom del flujo compat vuelve a comprobar esa cara contra el bundle empaquetado, manteniendo la regresión fuera de las publicaciones.
+Sí — es la limitación conocida nº 1. La interceptación se ancla en DOM privado del host: el `div[data-composer-input]` contenteditable dentro de `[data-input-scroll]`. No es una API publicada (la propuesta upstream C3 registra que los plugins solo pueden adivinar el DOM del host), así que un cambio futuro del DOM puede romper la interceptación en silencio. El smoke jsdom del flujo compat vuelve a comprobar esa cara contra el bundle empaquetado, manteniendo la regresión fuera de las publicaciones.
 
 </details>
 
@@ -378,7 +378,7 @@ No. La recuperación, las cargas de fragmentos, los rellenos de plantillas y el 
 
 ## Limitaciones conocidas
 
-- **Cara DOM del compositor.** La interceptación se ancla en DOM privado del host: el `div[data-composer-input]` contenteditable dentro de `[data-input-scroll]` (harness 0.1.2-alpha.5 / 0.1.2-rc.1 y posteriores); el compositor textarea heredado dentro de `[data-input-scroll]` (líneas hasta 0.1.1-rc.2) sigue coincidiendo. Esta forma no es una API publicada (la propuesta upstream C3 registra que los plugins solo pueden adivinar el DOM del host), así que un cambio futuro del DOM puede romper la interceptación en silencio — el smoke jsdom del flujo compat vuelve a comprobar la cara contra el bundle empaquetado.
+- **Cara DOM del compositor.** La interceptación se ancla en DOM privado del host: el `div[data-composer-input]` contenteditable dentro de `[data-input-scroll]` (harness 0.1.2-alpha.5 / 0.1.2-rc.1 y posteriores). Esta forma no es una API publicada (la propuesta upstream C3 registra que los plugins solo pueden adivinar el DOM del host), así que un cambio futuro del DOM puede romper la interceptación en silencio — el smoke jsdom del flujo compat vuelve a comprobar la cara contra el bundle empaquetado.
 - **Líneas lógicas vs visuales.** El `logical` por defecto usa `\n` (un mensaje largo con ajuste automático cuenta como una línea); `visual` mide los ajustes reales con un mirror oculto que copia la caja calculada de la superficie contenteditable (búsqueda binaria O(líneas·log n) por comprobación de borde, memoizada por borrador/ancho). La medición del mirror necesita un motor de maquetación real — la matemática pura de spans se prueba en unidades, y los spans medidos en el compositor Lexical siguen siendo de mejor esfuerzo (`logical` sigue siendo el valor por defecto).
 - **El historial persistido es por navegador.** El almacén vive en el `localStorage` de un origen; nunca se sincroniza entre navegadores o máquinas. Las cargas corruptas se reinician en silencio.
 - **La pila de deshacer incluye transacciones de recuperación.** Cada relleno/restauración es una transacción `setDraft` en el registro de deshacer de la máquina de entrada; Ctrl+Z retrocede por las recuperaciones. La corrección fina necesita que upstream exponga el edit-range.
@@ -415,7 +415,7 @@ El único punto de acoplamiento es el DOM privado del host (`div[data-composer-i
 
 La mitad del navegador se apoya en los paquetes cliente publicados (`dsh-client-ui-conversation`, `dsh-client-ui-input-trigger`, `dsh-client-ui-settings`) y el `Context` de cordis; ya no depende del paquete `dsh-client-runtime` eliminado, así que la superficie cliente también se alinea con hosts `0.1.2-rc.1`.
 
-La interceptación se ancla en el DOM del compositor web: la superficie contenteditable `div[data-composer-input]` dentro de `[data-input-scroll]` (el compositor Lexical enviado desde 0.1.2-alpha.5 / 0.1.2-rc.1), con el compositor textarea heredado dentro de `[data-input-scroll]` (líneas de harness hasta 0.1.1-rc.2) aún emparejado; los textarea de otros lugares pasan. El smoke de comportamiento web en jsdom del flujo compat comprueba esa cara de identidad/texto/cursor contra el bundle empaquetado.
+La interceptación se ancla en el DOM del compositor web: la superficie contenteditable `div[data-composer-input]` dentro de `[data-input-scroll]` (el compositor Lexical enviado desde 0.1.2-alpha.5 / 0.1.2-rc.1). El smoke de comportamiento web en jsdom del flujo compat comprueba esa cara de identidad/texto/cursor contra el bundle empaquetado.
 
 0.1.2-rc.1 (adaptado 2026-09-04): el sobre de sesión conserva su campo ignorable solo por compatibilidad de lectura de registros guardados — `Session.append` sigue sin poder estamparlo, así que el comportamiento del gate de auditoría no cambia. Verificado 2026-09-06 contra el checkout master `dsh-v0.1.7-alpha.1` (cadena de gates completa + smoke de instalación de perfil).
 
