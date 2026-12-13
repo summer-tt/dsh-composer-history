@@ -14,6 +14,8 @@ import * as notices from '../src/client/compaction-notice.ts'
 import { apply } from '../src/client/index.ts'
 import { setComposerCaret } from '../src/client/composer-dom.ts'
 import { STORE_KEY, loadEntries } from '../src/client/history-store.ts'
+import { loadUsage } from '../src/client/insights.ts'
+import { loadSnippets } from '../src/client/snippets.ts'
 import type { ConversationNode } from '../src/client/node-views.ts'
 
 const N = (node: object): ConversationNode => node as unknown as ConversationNode
@@ -161,6 +163,72 @@ describe('Chat-target history wiring (CP-7)', () => {
     vi.restoreAllMocks()
     document.body.innerHTML = ''
     localStorage.clear()
+  })
+
+  it('serializes writes without attributing a queued prompt or snippet to the next session', () => {
+    const pending: (() => void)[] = []
+    const request = (name: string, _options: LockOptions, run: () => void) => {
+      expect(name).toBe(STORE_KEY)
+      pending.push(run)
+      return Promise.resolve()
+    }
+    vi.stubGlobal('navigator', { locks: { request } })
+    const list = sessionsList(mainSession())
+    const h = harness(list, { s1: chatTarget([hello]), s2: chatTarget([]) })
+    try {
+      apply(h.ctx as unknown as Parameters<typeof apply>[0], { enableInsights: true, enableSnippets: true })
+      const composer = composerElement()
+      h.setDraft('/save review\nverify code')
+      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      composer.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(true)
+      expect(loadEntries(localStorage, STORE_KEY)).toEqual([])
+      expect(loadSnippets(localStorage)).toEqual([])
+      h.setDraft('new edit')
+      list.set({ ids: ['s2'], byId: { s2: { title: 'next', retainedBy: { mainView: 1 } } } })
+      for (const run of pending) run()
+      expect(loadEntries(localStorage, STORE_KEY)).toEqual(['hello'])
+      expect(loadUsage(localStorage)).toMatchObject([{ text: 'hello', sessions: ['s1'] }])
+      expect(loadSnippets(localStorage)).toMatchObject([{ text: 'verify code', scope: 't' }])
+      expect(h.setDraft).toHaveBeenLastCalledWith('new edit')
+    } finally {
+      vi.unstubAllGlobals()
+      h.dispose()
+    }
+  })
+
+  it('falls back when Web Locks is denied, without replaying writes after disposal', async () => {
+    const request = vi.fn().mockRejectedValue(new DOMException('denied', 'SecurityError'))
+    vi.stubGlobal('navigator', { locks: { request } })
+    const chat = chatTarget([hello])
+    const h = harness(sessionsList(mainSession()), { s1: chat })
+    try {
+      apply(h.ctx as unknown as Parameters<typeof apply>[0])
+      await Promise.resolve()
+      expect(loadEntries(localStorage, STORE_KEY)).toEqual(['hello'])
+      chat.publish('append', [N({ kind: 'user', seq: 2, content: [{ type: 'text', text: 'late' }] })])
+      expect(request).toHaveBeenCalledTimes(2)
+      h.dispose()
+      await Promise.resolve()
+      expect(request.mock.calls[1]![1].signal.aborted).toBe(true)
+      expect(loadEntries(localStorage, STORE_KEY)).toEqual(['hello'])
+    } finally {
+      vi.unstubAllGlobals()
+      h.dispose()
+    }
+  })
+
+  it('keeps live recall available when browser policy blocks localStorage itself', () => {
+    const h = harness(sessionsList(mainSession()), { s1: chatTarget([hello]) })
+    const denied = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new DOMException('denied') })
+    try {
+      apply(h.ctx as unknown as Parameters<typeof apply>[0])
+      expect(pressArrowUp(composerElement()).defaultPrevented).toBe(true)
+      expect(h.setDraft).toHaveBeenCalledWith('hello')
+    } finally {
+      denied.mockRestore()
+      h.dispose()
+    }
   })
 
   it('cold install: subscribes (activating the target) before the first read', () => {

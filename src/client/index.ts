@@ -163,7 +163,12 @@ export function bootConfigOf(input: unknown): Partial<ComposerHistoryConfig> {
 
 export function apply(ctx: ClientContext, config: Partial<ComposerHistoryConfig> = {}): void {
   const fallback = resolveConfig(bootConfigOf(config))
-  const storage = safeStorage(typeof localStorage === 'undefined' ? undefined : localStorage)
+  let storage: ReturnType<typeof safeStorage>
+  try {
+    storage = safeStorage(globalThis.localStorage)
+  } catch {
+    // An opaque origin can reject the property access itself.
+  }
 
   ctx.effect(() => {
     // `configForms` is the settings domain's client service (the removed
@@ -268,6 +273,33 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
     return loadSnippets(storage).filter(snippet => snippet.scope === 'global' || snippet.scope === key)
   }
 
+  // Backup imports merge all four stores. Use one origin-wide lock for those
+  // merges and ordinary read-modify-writes, leaving recall and keyboard input synchronous.
+  const lifetime = new AbortController()
+  const write = (update: () => void): void => {
+    const { signal } = lifetime
+    if (signal.aborted) return
+    let started = false
+    const run = (): void => {
+      if (signal.aborted) return
+      started = true
+      update()
+    }
+    try {
+      const locks = globalThis.navigator?.locks
+      if (locks !== undefined) {
+        void locks.request(STORE_KEY, { signal }, run).catch(() => {
+          // Some browsers expose Web Locks but deny access. Never replay an update.
+          if (!started) run()
+        })
+        return
+      }
+    } catch {
+      // A denied getter or synchronous request failure uses the same fallback.
+    }
+    if (!started) run()
+  }
+
   const transient = createTransientNotice()
   const hint = createDraftHint()
 
@@ -305,18 +337,20 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
         transient?.show(`snippet ${command.name}: nothing to save (draft after the command is empty)`, 'error')
         return true
       }
-      try {
-        upsertSnippet(
-          storage,
-          { name: command.name, text, tags: command.tags, scope: currentWorkspaceKey() === '' ? 'global' : currentWorkspaceKey() },
-          options.maxSnippets,
-        )
-        transient?.show(`snippet saved: ${command.name}`)
-      } catch (error) {
-        transient?.show(`snippet ${command.name}: ${error instanceof Error ? error.message : String(error)}`, 'error')
-      }
-      handle?.fill(composer, '')
-      updateDraftHint(composer)
+      const scope = currentWorkspaceKey() || 'global'
+      const sessionId = currentSessionId()
+      write(() => {
+        try {
+          upsertSnippet(storage, { name: command.name, text, tags: command.tags, scope }, options.maxSnippets)
+          transient?.show(`snippet saved: ${command.name}`)
+          if (sessionId === currentSessionId() && host.inputState(composer)?.draft === input.draft) {
+            handle?.fill(composer, '')
+            updateDraftHint(composer)
+          }
+        } catch (error) {
+          transient?.show(`snippet ${command.name}: ${error instanceof Error ? error.message : String(error)}`, 'error')
+        }
+      })
       return true
     }
     const snippet = loadSnippets(storage).find(item => item.name === command.name)
@@ -324,7 +358,7 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
       transient?.show(`no snippet named ${command.name} (open Ctrl+R search to browse snippets)`, 'error')
       return true
     }
-    noteSnippetUse(storage, command.name)
+    write(() => noteSnippetUse(storage, command.name))
     transient?.show(`snippet loaded: ${command.name}`)
     handle?.fill(composer, snippet.text)
     updateDraftHint(composer)
@@ -350,7 +384,7 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
           }
         } else {
           if (source === 'snippet' && label !== undefined && storage !== undefined) {
-            noteSnippetUse(storage, label)
+            write(() => noteSnippetUse(storage, label))
             transient?.show(`snippet loaded: ${label}`)
           }
           handle.fill(composer, text)
@@ -402,7 +436,7 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
   }
 
   /** Run one import document through parse → migrate → merge, then report the result. */
-  const runImport = (raw: string): void => {
+  const runImport = (raw: string): void => write(() => {
     if (storage === undefined) return
     try {
       const report = importBackupJson(storage, raw, { history: options.maxPersisted, snippets: options.maxSnippets })
@@ -410,7 +444,7 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
     } catch (error) {
       transient?.show(`import failed: ${error instanceof Error ? error.message : String(error)}`, 'error')
     }
-  }
+  })
 
   /** Backup import from a chosen JSON file (browser-local; nothing is uploaded). */
   const importBackupFile = (): void => {
@@ -578,12 +612,15 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
     const seq = typeof last?.seq === 'number' ? last.seq : -1
     if (nodes.length === lastSync.length && seq === lastSync.seq) return
     lastSync = { length: nodes.length, seq }
-    const added = appendEntries(storage, STORE_KEY, extractPersist(nodes), options.maxPersisted)
-    // Reuse insights: every newly committed user message lands one usage
-    // record so the hint can report "used M times across N sessions".
-    if (options.enableInsights) {
-      for (const text of added) noteUsage(storage, text, currentSessionId() ?? '')
-    }
+    const texts = extractPersist(nodes)
+    if (texts.length === 0) return
+    const sessionId = currentSessionId() ?? ''
+    write(() => {
+      const added = appendEntries(storage, STORE_KEY, texts, options.maxPersisted)
+      if (options.enableInsights) {
+        for (const text of added) noteUsage(storage, text, sessionId)
+      }
+    })
   }
 
   let disposeSessionSub: (() => void) | undefined
@@ -626,6 +663,7 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
   reconcileSession()
 
   return () => {
+    lifetime.abort()
     disposeListSub()
     disposeSessionSub?.()
     window.removeEventListener('keydown', windowKeydown, true)
