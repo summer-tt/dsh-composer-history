@@ -1,6 +1,6 @@
 {
   "name": "dsh-composer-history",
-  "version": "0.8.23+1.1",
+  "version": "0.8.23+1.2",
   "x-fork": {
     "upstream": "PerryLink/dsh-composer-history",
     "upstreamVersion": "0.8.23",
