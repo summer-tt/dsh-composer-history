@@ -197,6 +197,44 @@ describe('Chat-target history wiring (CP-7)', () => {
     }
   })
 
+  it('keeps accepted writes across settings refresh without updating the retired UI', () => {
+    const pending: (() => void)[] = []
+    vi.stubGlobal('navigator', { locks: { request: (_key: string, _options: LockOptions, run: () => void) => {
+      pending.push(run)
+      return Promise.resolve()
+    } } })
+    const list = sessionsList(mainSession())
+    const h = harness(list, { s1: chatTarget([hello]), s2: chatTarget([]) })
+    let refresh: (() => void) | undefined
+    Object.assign(h.ctx.configForms.get(), { subscribe: (listen: () => void) => { refresh = listen; return () => {} } })
+    try {
+      apply(h.ctx as unknown as Parameters<typeof apply>[0], { enableSnippets: true })
+      const oldNotice = document.querySelector('.__dsh-composer-history-notice__')!
+      const composer = composerElement()
+      h.setDraft('/save review\nverify code')
+      composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      setComposerCaret(composer, 0)
+      vi.spyOn(window, 'prompt').mockReturnValue(JSON.stringify({ schemaVersion: 1,
+        data: { history: ['backup'], snippets: [], templates: [], insights: [] } }))
+      composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', ctrlKey: true, bubbles: true, cancelable: true }))
+      const paste = Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Paste JSON')
+      expect(paste).toBeDefined()
+      paste!.click()
+      expect(pending).toHaveLength(3)
+      list.set({ ids: ['s2'], byId: { s2: { title: 'next', retainedBy: { mainView: 1 } } } })
+      refresh!()
+      expect(oldNotice.isConnected).toBe(false)
+      for (const run of pending) run()
+      expect(loadEntries(localStorage, STORE_KEY)).toEqual(['hello', 'backup'])
+      expect(loadSnippets(localStorage)).toMatchObject([{ text: 'verify code', scope: 't' }])
+      expect(oldNotice.textContent).toBe('')
+      expect(h.setDraft).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+      h.dispose()
+    }
+  })
+
   it('falls back when Web Locks is denied, without replaying writes after disposal', async () => {
     const request = vi.fn().mockRejectedValue(new DOMException('denied', 'SecurityError'))
     vi.stubGlobal('navigator', { locks: { request } })

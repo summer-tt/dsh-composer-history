@@ -175,6 +175,8 @@ export function apply(ctx: ClientContext, config: Partial<ComposerHistoryConfig>
     // `ctx.settingsScope` binder's documented successor): `get(entryId)`
     // returns the host entry's live form, whose snapshot/subscribe shape is
     // the same one the scope seam exposed.
+    // A settings refresh replaces UI wiring, not already accepted storage operations.
+    const lifetime = new AbortController()
     const form = ctx.configForms.get<ComposerHistoryConfig>(SETTINGS_ENTRY_ID)
     let disposeWiring: (() => void) | undefined
 
@@ -191,7 +193,7 @@ export function apply(ctx: ClientContext, config: Partial<ComposerHistoryConfig>
       // of leaving the composer with none (and never partially registers).
       let next: (() => void) | undefined
       try {
-        next = installWiring(ctx, options, storage)
+        next = installWiring(ctx, options, storage, lifetime.signal)
       } catch (error) {
         console.warn('dsh-composer-history: capture wiring install failed; keeping the previous wiring', error)
         return
@@ -204,6 +206,7 @@ export function apply(ctx: ClientContext, config: Partial<ComposerHistoryConfig>
     install()
     const disposeForm = form.subscribe(install)
     return () => {
+      lifetime.abort()
       disposeForm()
       disposeWiring?.()
       disposeWiring = undefined
@@ -218,8 +221,14 @@ export function apply(ctx: ClientContext, config: Partial<ComposerHistoryConfig>
  * @param ctx - client root context.
  * @param options - resolved tunables.
  * @param storage - safe browser-local storage, or undefined outside a browser.
+ * @param signal - aborted on plugin unload, shared across settings revisions.
  */
-function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, storage: ReturnType<typeof safeStorage>): () => void {
+function installWiring(
+  ctx: ClientContext,
+  options: ComposerHistoryConfig,
+  storage: ReturnType<typeof safeStorage>,
+  signal: AbortSignal,
+): () => void {
   // The sessions service arrives through the structural face: its owning
   // package publishes differently across host lines, so the merge is read
   // via ctx.get instead of a type edge.
@@ -275,9 +284,7 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
 
   // Backup imports merge all four stores. Use one origin-wide lock for those
   // merges and ordinary read-modify-writes, leaving recall and keyboard input synchronous.
-  const lifetime = new AbortController()
   const write = (update: () => void): void => {
-    const { signal } = lifetime
     if (signal.aborted) return
     let started = false
     const run = (): void => {
@@ -300,7 +307,7 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
     if (!started) run()
   }
 
-  const transient = createTransientNotice()
+  let transient = createTransientNotice()
   const hint = createDraftHint()
 
   /** Update the reuse-insight hint under the composer ('' hides it). */
@@ -342,9 +349,10 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
       write(() => {
         try {
           upsertSnippet(storage, { name: command.name, text, tags: command.tags, scope }, options.maxSnippets)
+          if (handle === undefined || sessionId !== currentSessionId()) return
           transient?.show(`snippet saved: ${command.name}`)
-          if (sessionId === currentSessionId() && host.inputState(composer)?.draft === input.draft) {
-            handle?.fill(composer, '')
+          if (host.inputState(composer)?.draft === input.draft) {
+            handle.fill(composer, '')
             updateDraftHint(composer)
           }
         } catch (error) {
@@ -663,7 +671,6 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
   reconcileSession()
 
   return () => {
-    lifetime.abort()
     disposeListSub()
     disposeSessionSub?.()
     window.removeEventListener('keydown', windowKeydown, true)
@@ -674,6 +681,7 @@ function installWiring(ctx: ClientContext, options: ComposerHistoryConfig, stora
     notice?.dispose()
     mirror?.dispose()
     transient?.dispose()
+    transient = undefined
     hint?.dispose()
   }
 }
