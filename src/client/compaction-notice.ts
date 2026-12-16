@@ -114,12 +114,10 @@ export function createCompactionNotice(deps: CompactionNoticeDeps): CompactionNo
       const parts: string[] = []
       if (info.itemCount !== null) parts.push(`${info.itemCount} history items summarized`)
       if (info.tokenCount !== null) parts.push(`~${info.tokenCount} tokens`)
-      detail.textContent = parts.length > 0
-        ? `${parts.join(' · ')}. Now in ↑ history and Ctrl+R search.`
-        : 'Earlier history summarized. Now in ↑ history and Ctrl+R search.'
+      detail.textContent = parts.length > 0 ? `${parts.join(' · ')}.` : 'Earlier history summarized.'
       root.append(detail)
 
-      if (info.summary !== null && info.summary.trim() !== '') {
+      if (typeof info.summary === 'string' && info.summary.trim() !== '') {
         const summary = document.createElement('div')
         summary.className = `${ROOT_CLASS}summary`
         summary.textContent = snippet(info.summary.trim())

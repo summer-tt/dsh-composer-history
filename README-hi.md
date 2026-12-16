@@ -1,9 +1,10 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-hero-en-dark.webp">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-hero-en-light.webp" width="100%" alt="dsh-composer-history बैनर: कंपोज़र की पहली लाइन पर ↑ दबाकर इतिहास रिकॉल करें; दाईं ओर इतिहास स्टैक (session / persisted / workspace / [compacted]), {draft, caret} टिकट और Ctrl+R खोज">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-hero-real.png" width="100%" alt="DSH Web UI का वास्तविक स्क्रीनशॉट: वास्तविक सत्र कंपोज़र पर खुला Ctrl+R रिवर्स-सर्च ओवरले">
 </picture>
+
+*DSH Web UI का वास्तविक स्क्रीनशॉट: वास्तविक सत्र में खुला composer-history रिवर्स-सर्च ओवरले (1440×900, dsh-v0.3.0-rc.1, 2026-12-13 को कैप्चर)।*
 
 # dsh-composer-history
 
@@ -11,12 +12,12 @@
 
 DeepSeek Harness Web GUI कंपोज़र के लिए टर्मिनल-शैली का इनपुट इतिहास: एज-फर्स्ट ऐरो रिकॉल, ब्राउज़र-लोकल पर्सिस्टेंस, `Ctrl+R` रिवर्स सर्च और स्निपेट/टेम्पलेट लाइब्रेरी — सब कुछ केवल सामान्य ड्राफ़्ट में।
 
-अंतिम सत्यापन: DeepSeek Harness `dsh-v0.3.0-alpha.1` (2026-12-12).
+अंतिम सत्यापन: DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
 
-[इंस्टॉल](#तीन-चरणों-में-शुरुआत) · [कॉन्फ़िगरेशन](#कॉन्फ़िगरेशन) · [FAQ](#faq) · [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
+[इंस्टॉल](#तीन-चरणों-में-शुरुआत) · [कॉन्फ़िगरेशन](#कॉन्फ़िगरेशन) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3366CC?style=flat-square&labelColor=2B3245)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.1%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#संगतता)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.1%20%3C0.4.0-4B67B4?style=flat-square&labelColor=2B3245)](#संगतता)
 [![npm](https://img.shields.io/npm/v/dsh-composer-history?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-composer-history)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-composer-history/ci.yml?branch=main&label=CI&style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-composer-history/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24.9-339933?style=flat-square&labelColor=2B3245)](#संगतता)
@@ -51,9 +52,9 @@ dsh plugin --profile <name> add dsh-composer-history
   <img src="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-flow-v5-light.svg" width="100%" alt="DraftRecall स्टेट मशीन: साझा phase=plain गेट के पीछे IDLE ⇄ BROWSING; पहली लाइन पर ↑ {draft, caret} सहेजता है और नवीनतम भरता है, आख़िरी लाइन पर ↓ या Esc बहाल करता है; Ctrl+R एक समानांतर खोज लेन है जो दोनों स्टेट को छोड़ देती है; हर प्रभाव setDraft से जाता है और चार localStorage कुंजियों में रहता है">
 </picture>
 
-![dsh-composer-history का असली टर्मिनल रन](https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-demo.gif)
+![dsh-composer-history का इलस्ट्रेटिव टर्मिनल-आउटपुट रेंडर](https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-demo.gif)
 
-*इस रिपॉज़िटरी में दर्ज असली रन का एनिमेटेड रीप्ले।*
+*इलस्ट्रेटिव मॉकअप: इस रिपॉज़िटरी में असली कमांड आउटपुट से रेंडर किए गए एनिमेटेड फ़्रेम (स्क्रीनशॉट नहीं); ऊपर का hero PNG DSH Web UI का वास्तविक स्क्रीनशॉट है।*
 
 </div>
 
@@ -298,6 +299,7 @@ harness कोर हर dsh सत्र को स्लाइडिंग क
 | `historyScope` | `'session'` | इतिहास स्कोप (`session` / `workspace`): `workspace` अन्य सूचीबद्ध सत्रों के यूज़र संदेश मौजूदा सत्र से पहले जोड़ता है |
 | `persistHistory` | `true` | भेजे गए संदेश ब्राउज़र-लोकल स्टोर में जोड़ें |
 | `maxPersisted` | `200` | अधिकतम पर्सिस्टेड एंट्री; `0` = असीमित |
+| `persistSensitive` | `false` | credential-जैसे history/insights/snippets को plaintext localStorage में रखने दें (डिफ़ॉल्ट रूप से छोड़े जाते हैं और स्टार्टअप पुरानी credential-आकार प्रविष्टियाँ हटा देता है) |
 | `enableSearch` | `true` | `Ctrl+R` रिवर्स-सर्च पैनल सक्षम करें |
 | `searchKeys` | `['Ctrl+R']` | सर्च खोलने वाले chord स्पेक (मॉडिफ़ायर `Ctrl`/`Alt`/`Meta`/`Shift` + एक कुंजी नाम); ग़लत स्पेक ब्राउज़र फ़ाइबर को ज़ोर से विफल करता है |
 | `searchCaseSensitive` | `false` | सर्च में अक्षरों का केस भेद करें या नहीं |
@@ -378,6 +380,7 @@ harness कोर हर dsh सत्र को स्लाइडिंग क
 
 ## ज्ञात सीमाएँ
 
+- **स्थानीय लाइब्रेरियाँ सादे localStorage में हैं।** भेजे गए संदेश, स्निपेट, टेम्पलेट और इनसाइट origin के `localStorage` में बिना एन्क्रिप्शन संग्रहीत होते हैं; कोई भी same-origin स्क्रिप्ट (अन्य प्लगइन या XSS सहित) उन्हें पढ़ सकती है। स्वचालित इतिहास/इनसाइट डिफ़ॉल्ट रूप से credential-जैसी प्रविष्टियाँ छोड़ देते हैं (sk-/ghp_/Bearer/PEM/JWT/password assignments), और केवल `persistSensitive: true` ही उन्हें सहेजने की अनुमति देता है; स्टार्टअप/कॉन्फ़िग लोड पर पुरानी credential-आकार प्रविष्टियाँ हटा दी जाती हैं; Ctrl+R ओवरले का **Clear stored data** चारों स्टोर मिटा देता है। फिर भी जिन रहस्यों को सुरक्षित रखना हो उन्हें पेस्ट न करें, और संवेदनशील सामग्री रहित ब्राउज़र प्रोफ़ाइल इस्तेमाल करें।
 - **कंपोज़र DOM सतह।** इंटरसेप्शन होस्ट के निजी DOM पर टिका है: `[data-input-scroll]` के अंदर contenteditable `div[data-composer-input]` (harness 0.1.2-alpha.5 / 0.1.2-rc.1 और बाद के)। यह आकार प्रकाशित API नहीं है (अपस्ट्रीम प्रस्ताव C3 दर्ज करता है कि प्लगइन होस्ट DOM का केवल अंदाज़ा लगा सकते हैं), इसलिए भविष्य में होस्ट DOM बदलने पर इंटरसेप्शन चुपचाप टूट सकता है — compat वर्कफ़्लो का jsdom स्मोक पैक किए बंडल के विरुद्ध उस सतह को फिर से जाँचता है।
 - **लॉजिकल बनाम विज़ुअल पंक्तियाँ।** डिफ़ॉल्ट `logical` `\n` पर आधारित है (लंबा अपने-आप लिपटा संदेश एक पंक्ति गिना जाता है); `visual` असली लिपटन छिपे mirror से मापता है जो contenteditable सतह का computed box कॉपी करता है (प्रति एज जाँच O(पंक्तियाँ·log n) बाइनरी सर्च, प्रति ड्राफ़्ट/चौड़ाई memoized)। mirror माप को असली लेआउट इंजन चाहिए — शुद्ध span गणित के यूनिट टेस्ट हैं, और Lexical कंपोज़र पर मापे गए span best-effort रहते हैं (`logical` ही डिफ़ॉल्ट है)।
 - **पर्सिस्टेड इतिहास प्रति-ब्राउज़र है।** स्टोर एक origin के `localStorage` में रहता है; यह ब्राउज़रों या मशीनों के बीच कभी सिंक नहीं होता। ख़राब पेलोड चुपचाप रीसेट हो जाते हैं।
@@ -408,7 +411,7 @@ harness कोर हर dsh सत्र को स्लाइडिंग क
 
 | सतह | स्थिति |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (2026-12-09 को सत्यापित): `engines.dsh >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`; पूर्ण गेट श्रृंखला + प्रोफ़ाइल इंस्टॉल स्मोक पास। |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12 को सत्यापित): `engines.dsh >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0`; पूर्ण गेट श्रृंखला + प्रोफ़ाइल इंस्टॉल स्मोक पास। |
 | Node | `^22.19.0 \|\| >=24.9.0` |
 | प्लेटफ़ॉर्म | केवल Web GUI (क्लाइंट प्लगइन; ब्राउज़र-लोकल स्टोरेज; कोई नेटवर्क नहीं, कोई नेटिव कोड नहीं) |
 | मॉडल | कोई भी (कोई मॉडल अनुरोध नहीं — शुद्ध UI व्यवहार) |
@@ -448,7 +451,7 @@ pnpm run check:readmes # पाँच भाषाओं के README की �
 pnpm run verify:pack   # पैक-सतह जाँच
 ```
 
-README की तस्वीरें [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) से प्रोग्रामेटिक रूप से बनती हैं (hero के लिए Pillow, संरचना चित्र के लिए हाथ से लिखा SVG) और दोबारा चलाना सुरक्षित है: `python scripts/gen-readme-assets.py` `docs/assets/dsh-composer-history-hero-{zh,en}-{light,dark}.webp` और `docs/assets/dsh-composer-history-flow-v5-{light,dark}.svg` लिखता है (hero स्थानीयकृत, संरचना चित्र केवल कमांड टोकन, पाँचों भाषाओं में साझा)।
+hero बैनर `docs/assets/dsh-composer-history-hero-real.png` DSH Web UI का वास्तविक 1440×900 स्क्रीनशॉट है (dsh-v0.3.0-rc.1), जिसमें वास्तविक सत्र कंपोज़र पर खुला Ctrl+R रिवर्स-सर्च ओवरले दिखता है, जिसका कैप्चर कमांड और सिलेक्टर [`capture.json`](capture.json) में दर्ज है; संरचना चित्र अब भी [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) से प्रोग्रामेटिक रूप से बनता है (हाथ से लिखा SVG, केवल कमांड टोकन, पाँचों भाषाओं में साझा)। `python scripts/gen-readme-assets.py` अब भी `docs/assets/dsh-composer-history-hero-{zh,en}-{light,dark}.webp` और `docs/assets/dsh-composer-history-flow-v5-{light,dark}.svg` लिखता है; पुराने सिंथेटिक hero WebP `docs/assets/` में बने रहते हैं और अब संदर्भित नहीं होते।
 
 विषय: `deepseek-harness` · `dsh` · `dsh-plugin` · `web-gui` · `input-history` · `keyboard-shortcuts` · `compaction` · `sliding-context` · `typescript`
 

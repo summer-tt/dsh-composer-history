@@ -2,6 +2,58 @@
 
 ## [Unreleased]
 
+## [0.8.30+1.3] - 2026-12-16
+
+- Read compaction summaries from the matching loaded Session events for recall, search and notices. Keep summaries out of persistent history.
+- Honor synchronized Host settings from the first keypress and leave embedded and sessionless editors to native recall.
+- Keep serialized browser storage updates and the upstream sensitive-text filters.
+
+## [0.8.30] - 2026-12-15
+
+### Fixed
+
+- Docs/assets: refreshed README flow-v5 diagram version for 0.8.30 and synced current-version lines.
+- Security, correctness, documentation, and DSH 0.3.x compatibility fixes from the 2026-12-14 audit; peer dependencies and docs aligned to the 0.3 line.
+
+## [0.8.29] - 2026-12-15
+
+### Fixed
+
+- Security, correctness, documentation, and DSH 0.3.x compatibility fixes from the 2026-12-14 audit; peer dependencies aligned to the 0.3 line.
+- Docs: refresh the verified-host row in all five READMEs to `dsh-v0.3.0-rc.1` (2026-12-12). No code/API change.
+
+## [0.8.28] - 2026-12-13
+
+### Fixed
+
+- **The browser half activates on DeepSeek Harness 0.3.0-rc.1 again.** The Client entry re-exported the plugin's `Config` schema from `src/client/config.ts`. client-modules refuses a Client face that carries a schema (`the Client face of dsh-composer-history exports a Config schema; synced configuration requires the Host schema alone`) because a Client schema keeps Cordis's own configuration and cannot also receive the Host-synced values; the rejected entry left Ctrl+R search, ↑ recall, and the generated settings form unmounted. The Config schema now lives only on the Host face (`src/index.ts`, unchanged) and the Client entry exports `resolveConfig` and the plain config type without the schema. Regression: `tests/client-face.spec.ts` asserts the Client entry has no `Config` property while keeping the runtime surface, and the built-bundle smoke test asserts the packed `lib/client.js` exports no `Config`.
+
+### Changed
+
+- **The README hero is now a real screenshot of the plugin's primary UI.** `docs/assets/dsh-composer-history-hero-real.png` is a 1440×900 capture of the Ctrl+R reverse-search overlay open over a real session composer on `dsh-v0.3.0-rc.1` (2026-12-13), listing five browser-local history entries plus the session's message; all five READMEs and `screenshots.json`/`capture.json` describe the real surface, and `capture.json#blockedSurfaces` is empty again.
+
+## [0.8.27] - 2026-12-13
+
+### Changed
+
+- **The README hero is now a real DSH Web UI screenshot.** `docs/assets/dsh-composer-history-hero-real.png` is a 1440×900 framebuffer capture of the Plugins page on `dsh-v0.3.0-rc.1` (2026-12-13) with the Composer History plugin installed and enabled; all five READMEs reference it and label it as a real screenshot instead of the synthetic banner. The old synthetic hero WebPs stay in `docs/assets/` but are no longer referenced. `screenshots.json` and `capture.json` record `real: true`, the capture command, the Playwright selector, and the observed blocker: the browser half is rejected by the 0.3.0-rc.1 client-modules loader (`the Client face of dsh-composer-history exports a Config schema; synced configuration requires the Host schema alone`), so the Ctrl+R overlay and the auto settings form do not mount and the hero records the reproducible Plugins-page surface. No code/API change.
+
+## [0.8.26] - 2026-12-13
+
+### Changed
+
+- Image assets are now labelled as **Illustrative mockup** (frames rendered from real command output, not screenshots): README captions/alt text were corrected, and `capture.json`/`screenshots.json` record the illustrative flag. No code/API change.
+
+## [0.8.25] - 2026-12-13
+
+### Changed
+
+- README language filenames switched from `README.<lang>.md` to `README-<lang>.md` so the npm package page selects `README.md` (npm takes the alphabetically last `README*` file). Five-language switch links, `package.json#files`, and packaging checks were updated accordingly. No code/API change.
+
+## [0.8.24] - 2026-12-12
+
+- Compatibility: verify against DeepSeek Harness 0.3.0-rc.1 and refresh the five-language README verification stamps; declared ranges are aligned to 0.3.0-rc.1 (engines.dsh/peers only gain >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).
+
 ## [0.8.23] - 2026-12-12
 
 - Compatibility: verify against DeepSeek Harness 0.3.0-alpha.1 and refresh the five-language README verification stamps; declared ranges are aligned to 0.3.0-alpha.1 (engines.dsh/peers only gain >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).

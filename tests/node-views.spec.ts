@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMPACTED_PREFIX, viewOfNode, viewOfNodes, type ConversationNode } from '../src/client/node-views.ts'
+import { COMPACTED_PREFIX, viewOfNode, viewOfNodes, withSummaries, type ConversationNode } from '../src/client/node-views.ts'
 
 /** Loose structural stand-ins for the runtime node union (fields beyond the projection stay absent). */
 const N = (node: object): ConversationNode => node as unknown as ConversationNode
@@ -61,5 +61,21 @@ describe('viewOfNodes', () => {
       { kind: 'compaction', texts: [`${COMPACTED_PREFIX}summary`] },
       { kind: 'user', texts: ['last'] },
     ])
+  })
+})
+
+
+describe('RC2 compaction markers', () => {
+  const marker = N({ kind: 'compaction', seq: 1, summaryEventSeq: 0 })
+  it('ignores unloaded, unrelated, empty and malformed summary records', () => {
+    for (const data of [null, {}, { summary: [null] }, { summary: [ { type: 'text', text: 42 } ] },
+      { summary: [{ type: 'text', text: '   ' }] }]) {
+      const entries = [
+        { event: { type: 'compaction/summary', seq: 0, data } },
+        { event: { type: 'assistant/message', seq: 1, data: { summary: [{ type: 'text', text: 'wrong' }] } } },
+      ]
+      expect(viewOfNodes(withSummaries([marker], entries))).toEqual([])
+    }
+    expect(viewOfNode(marker)).toBeUndefined()
   })
 })

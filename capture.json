@@ -1,16 +1,42 @@
 {
   "schema": "dsh-capture/v1",
   "repository": "dsh-composer-history",
-  "storyboard": [
-    "$ pnpm test"
-  ],
+  "real": true,
+  "capturedAt": "2026-12-13",
+  "dshVersion": "dsh-v0.3.0-rc.1",
+  "environment": {
+    "hostCheckout": "/home/yy/deepseek-harness (read-only; CLI run through node --import tsx/esm apps/cli/src/bin.ts)",
+    "dshHome": "fresh isolated mktemp profile under /tmp (not the user's DSH_HOME)",
+    "profile": "web",
+    "install": "dsh plugin --profile web add /mnt/d/Projects/dsh/plugins/dsh-composer-history",
+    "server": "dsh web --no-open --port 3125",
+    "browser": "Playwright Chromium 149 headless, viewport 1440x900, deviceScaleFactor 1, --no-sandbox",
+    "network": "no model credentials configured; capture never sends a prompt successfully"
+  },
   "commands": [
-    "pnpm test"
+    "DSH_HOME=<isolated> dsh plugin --profile web add /mnt/d/Projects/dsh/plugins/dsh-composer-history",
+    "DSH_HOME=<isolated> dsh web --no-open --port 3125",
+    "playwright: seed localStorage dsh.composer-history.v1 -> New Session -> workspace -> composer message -> Ctrl+R -> screenshot"
   ],
-  "renderer": "plugins/_archive/growth/2026-10-17/asset-tools/render.mjs",
-  "size": {
-    "hero": "1280x720",
-    "gif": "960x540",
-    "gifSeconds": 4
-  }
+  "artifacts": [
+    {
+      "path": "docs/assets/dsh-composer-history-hero-real.png",
+      "kind": "hero",
+      "surface": "real session -> composer focused -> Ctrl+R reverse-search overlay",
+      "size": "1440x900",
+      "bytes": 107760,
+      "sha256": "8796d825337f1cba584a6f1c7be8058ac70e6bb695b81c3c95bf4eec5f73349d",
+      "selector": "[aria-label=\"Search composer history\"]",
+      "assertions": [
+        "the browser half activates: the page boots with no 'client-modules: the Client face ... exports a Config schema' error and no 'web boot: warning: 1 entry did not activate' line",
+        "Ctrl+R in a live session composer opens exactly one [aria-label=\"Search composer history\"] overlay and it is visible",
+        "the overlay lists 6 entries: five seeded browser-local history entries plus the session's committed user message",
+        "typing 'compaction' live-filters the list to the single matching checkpoint-hint entry",
+        "ArrowUp after dismissing the overlay fills the composer with the newest entry ('capture seed message for history')",
+        "no console errors and no page errors were raised"
+      ]
+    }
+  ],
+  "blockedSurfaces": [],
+  "notes": "The previously blocked primary surface is captured on a real DSH Web UI session (no mockup rendering, no DOM/CSS overrides). The fix is on the plugin's Client face: it no longer exports the Config schema (the Host face keeps it), so client-modules receives the Host-synced configuration and activates the browser half. The capture profile has no model credential, so the turn shown behind the overlay fails with MISSING_CREDENTIAL; the composer and the history layer are unaffected, and the committed user message proves the Session Chat projection feeds the overlay."
 }

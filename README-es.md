@@ -1,9 +1,10 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-hero-en-dark.webp">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-hero-en-light.webp" width="100%" alt="Banner de dsh-composer-history: pulsa ↑ en la primera línea del compositor para recuperar el historial; a la derecha, la pila de historial (session / persisted / workspace / [compacted]), el ticket {draft, caret} y la búsqueda Ctrl+R">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-hero-real.png" width="100%" alt="Captura de pantalla real de la DSH Web UI: el panel de búsqueda inversa Ctrl+R abierto sobre el compositor de una sesión real">
 </picture>
+
+*Captura de pantalla real de la DSH Web UI: el panel de búsqueda inversa de composer-history abierto en una sesión real (1440×900, dsh-v0.3.0-rc.1, capturada el 2026-12-13).*
 
 # dsh-composer-history
 
@@ -11,12 +12,12 @@
 
 Historial de entrada estilo terminal para el compositor de la Web GUI de DeepSeek Harness: recuperación con flechas con prioridad de borde, persistencia local del navegador, búsqueda inversa con, `Ctrl+R` y bibliotecas de fragmentos y plantillas, todo dentro del borrador ordinario.
 
-Última verificación: DeepSeek Harness `dsh-v0.3.0-alpha.1` (2026-12-12).
+Última verificación: DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
 
-[Instalar](#instalación-en-tres-pasos) · [Configuración](#configuración) · [FAQ](#faq) · [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
+[Instalar](#instalación-en-tres-pasos) · [Configuración](#configuración) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3366CC?style=flat-square&labelColor=2B3245)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.1%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#compatibilidad)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.1%20%3C0.4.0-4B67B4?style=flat-square&labelColor=2B3245)](#compatibilidad)
 [![npm](https://img.shields.io/npm/v/dsh-composer-history?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-composer-history)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-composer-history/ci.yml?branch=main&label=CI&style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-composer-history/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24.9-339933?style=flat-square&labelColor=2B3245)](#compatibilidad)
@@ -51,9 +52,9 @@ Comportamiento puramente de UI: sin eventos de sesión, sin cambios en el agent-
   <img src="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-flow-v5-light.svg" width="100%" alt="Máquina de estados DraftRecall: IDLE ⇄ BROWSING tras la puerta compartida phase=plain; ↑ en la primera línea guarda {draft, caret} y rellena lo más reciente, ↓ en la última línea o Esc restaura; Ctrl+R es una vía paralela de búsqueda que evita ambos estados; todo efecto pasa por setDraft y vive en cuatro claves localStorage">
 </picture>
 
-![dsh-composer-history: ejecución real de terminal](https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-demo.gif)
+![dsh-composer-history: mockup ilustrativo (salida real renderizada) de terminal](https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-demo.gif)
 
-*Repetición animada de una ejecución real registrada en este repositorio.*
+*Mockup ilustrativo: fotogramas animados renderizados a partir de la salida real del comando en este repositorio (no es una captura de pantalla); el PNG del banner superior sí es una captura de pantalla real de la DSH Web UI.*
 
 </div>
 
@@ -298,6 +299,7 @@ Claves más usadas:
 | `historyScope` | `'session'` | Alcance del historial (`session` / `workspace`): `workspace` antepone los mensajes de usuario de otras sesiones listadas a los de la sesión actual |
 | `persistHistory` | `true` | Añade los mensajes enviados al almacén local del navegador |
 | `maxPersisted` | `200` | Máximo de entradas persistidas; `0` = ilimitado |
+| `persistSensitive` | `false` | Permitir historial/insights/snippets con aspecto de credencial en localStorage en claro (por defecto se omiten y el arranque limpia entradas antiguas con forma de credencial) |
 | `enableSearch` | `true` | Activa el panel de búsqueda inversa `Ctrl+R` |
 | `searchKeys` | `['Ctrl+R']` | Especificaciones de chord que abren la búsqueda (modificadores `Ctrl`/`Alt`/`Meta`/`Shift` + una tecla); una especificación mal formada hace fallar la fibra del navegador |
 | `searchCaseSensitive` | `false` | Si la búsqueda distingue mayúsculas de minúsculas |
@@ -378,6 +380,7 @@ No. La recuperación, las cargas de fragmentos, los rellenos de plantillas y el 
 
 ## Limitaciones conocidas
 
+- **Las bibliotecas locales son localStorage en claro.** Los mensajes enviados, snippets, plantillas e insights se guardan sin cifrar en el `localStorage` del origen; cualquier script del mismo origen (incluidos otros plugins o XSS) puede leerlos. El historial y los insights automáticos omiten por defecto las entradas con forma de credencial (sk-/ghp_/Bearer/PEM/JWT/asignaciones de contraseña), y solo `persistSensitive: true` permite guardarlas; al arrancar o cargar la configuración se limpian las entradas antiguas con forma de credencial; **Clear stored data** en la capa Ctrl+R borra los cuatro almacenes. Aun así, no pegues secretos que necesites proteger y usa un perfil de navegador sin contenido sensible.
 - **Cara DOM del compositor.** La interceptación se ancla en DOM privado del host: el `div[data-composer-input]` contenteditable dentro de `[data-input-scroll]` (harness 0.1.2-alpha.5 / 0.1.2-rc.1 y posteriores). Esta forma no es una API publicada (la propuesta upstream C3 registra que los plugins solo pueden adivinar el DOM del host), así que un cambio futuro del DOM puede romper la interceptación en silencio — el smoke jsdom del flujo compat vuelve a comprobar la cara contra el bundle empaquetado.
 - **Líneas lógicas vs visuales.** El `logical` por defecto usa `\n` (un mensaje largo con ajuste automático cuenta como una línea); `visual` mide los ajustes reales con un mirror oculto que copia la caja calculada de la superficie contenteditable (búsqueda binaria O(líneas·log n) por comprobación de borde, memoizada por borrador/ancho). La medición del mirror necesita un motor de maquetación real — la matemática pura de spans se prueba en unidades, y los spans medidos en el compositor Lexical siguen siendo de mejor esfuerzo (`logical` sigue siendo el valor por defecto).
 - **El historial persistido es por navegador.** El almacén vive en el `localStorage` de un origen; nunca se sincroniza entre navegadores o máquinas. Las cargas corruptas se reinician en silencio.
@@ -408,7 +411,7 @@ El único punto de acoplamiento es el DOM privado del host (`div[data-composer-i
 
 | Superficie | Estado |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (verificado el 2026-12-09): `engines.dsh >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`; cadena de puertas + prueba de instalación de perfil superadas. |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verificado el 2026-12-12): `engines.dsh >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0`; cadena de puertas + prueba de instalación de perfil superadas. |
 | Node | `^22.19.0 \|\| >=24.9.0` |
 | Plataformas | Solo Web GUI (plugin cliente; almacenamiento local del navegador; sin red, sin código nativo) |
 | Modelo | Cualquiera (sin peticiones al modelo — comportamiento de UI puro) |
@@ -448,7 +451,7 @@ pnpm run check:readmes # gate de consistencia de los cinco README
 pnpm run verify:pack   # comprobación de la superficie del paquete
 ```
 
-Las imágenes del README se generan programáticamente con [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Pillow para el banner, SVG escrito a mano para el diagrama) y es seguro volver a ejecutarlo: `python scripts/gen-readme-assets.py` escribe `docs/assets/dsh-composer-history-hero-{zh,en}-{light,dark}.webp` y `docs/assets/dsh-composer-history-flow-v5-{light,dark}.svg` (banner localizado, diagrama solo con tokens compartido por los cinco idiomas).
+El banner `docs/assets/dsh-composer-history-hero-real.png` es una captura de pantalla real de la DSH Web UI (1440×900, dsh-v0.3.0-rc.1), mostrando el panel de búsqueda inversa Ctrl+R abierto sobre el compositor de una sesión real, con su comando de captura y su selector registrados en [`capture.json`](capture.json); el diagrama sigue generándose programáticamente con [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (SVG escrito a mano, solo con tokens, compartido por los cinco idiomas). `python scripts/gen-readme-assets.py` sigue escribiendo `docs/assets/dsh-composer-history-hero-{zh,en}-{light,dark}.webp` y `docs/assets/dsh-composer-history-flow-v5-{light,dark}.svg`; los banners sintéticos antiguos permanecen en `docs/assets/` y ya no se referencian.
 
 Temas: `deepseek-harness` · `dsh` · `dsh-plugin` · `web-gui` · `input-history` · `keyboard-shortcuts` · `compaction` · `sliding-context` · `typescript`
 

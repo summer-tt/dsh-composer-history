@@ -47,7 +47,7 @@ export declare function loadUsage(storage: StorageLike): UsageRecord[];
  * @param sessionId - the session it was used in ('' when unknown).
  * @returns the updated record, or undefined when the text was filtered out.
  */
-export declare function noteUsage(storage: StorageLike, text: string, sessionId: string): UsageRecord | undefined;
+export declare function noteUsage(storage: StorageLike, text: string, sessionId: string, includeSensitive?: boolean): UsageRecord | undefined;
 /**
  * Replace the stored usage payload wholesale (used by the versioned backup
  * import, which resolves conflicts before calling this).
@@ -55,6 +55,14 @@ export declare function noteUsage(storage: StorageLike, text: string, sessionId:
  * @param records - the usage records to store.
  */
 export declare function saveUsage(storage: StorageLike, records: readonly UsageRecord[]): void;
+/**
+ * Drop previously persisted usage records whose prompt text looks sensitive
+ * unless the operator explicitly opted in. Returns the number removed.
+ * @param storage - readable and writable storage.
+ * @param includeSensitive - when true, leaves existing records untouched.
+ * @returns number of removed records.
+ */
+export declare function scrubSensitiveInsights(storage: StorageLike, includeSensitive?: boolean): number;
 /**
  * The reuse hint for a draft's first line: the usage record whose text the
  * draft exactly matches. Undefined when there is no match or the draft is

@@ -11,7 +11,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 const bundle = readFileSync(resolve(process.env.COMPOSER_TEST_DIR ?? 'lib', 'client.js'), 'utf8')
 
@@ -64,9 +64,10 @@ function fakeServices() {
     unset: (): Promise<void> => Promise.resolve(),
   }
   const ctx = {
-    effect: (fn: () => unknown): (() => void) => {
-      fn()
-      return () => {}
+    effect: (fn: () => () => void): (() => void) => {
+      const dispose = fn()
+      cleanups.push(dispose)
+      return dispose
     },
     get: (name: string): unknown => {
       if (name === 'sessions') {
@@ -112,13 +113,25 @@ function composerElement(): HTMLElement {
   return composer
 }
 
+const cleanups: (() => void)[] = []
+afterEach(() => {
+  for (const dispose of cleanups.splice(0)) dispose()
+  document.body.innerHTML = ''
+  localStorage.clear()
+})
+
 describe('built client bundle', () => {
   it('registers the factory under the plugin id and exports the cordis surface', () => {
     const module = loadBundle()
     expect(module.name).toBe('dsh-composer-history')
     expect(module.inject).toEqual(['conversation', 'sessions', 'inputTriggers', 'configForms', 'uiConversation'])
     expect(typeof module.apply).toBe('function')
-    expect(typeof module.Config).toBe('function')
+    // The Host face owns the Config schema. A Client face that exports one
+    // keeps Cordis's own configuration, so client-modules refuses the synced
+    // values ("synced configuration requires the Host schema alone") and the
+    // whole browser half stays inactive. The packed bundle must not carry it.
+    expect(module).not.toHaveProperty('Config')
+    expect(typeof module.resolveConfig).toBe('function')
   })
 
   it('apply() installs the window-capture listeners without touching services', () => {

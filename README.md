@@ -1,24 +1,25 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-hero-zh-dark.webp">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-hero-zh-light.webp" width="100%" alt="dsh-composer-history 横幅：在作曲器首行按 ↑ 召回历史；右侧是历史栈（session / persisted / workspace / [compacted]）、暂存 {draft, caret} 与 Ctrl+R 搜索覆盖层">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-hero-real.png" width="100%" alt="DSH Web UI 真实截图：真实会话里打开的 Ctrl+R 反向搜索浮层（列出 6 条历史，含会话消息与浏览器本地持久化条目）">
 </picture>
+
+*DSH Web UI 真实截图：真实会话里打开的反向搜索浮层（1440×900，dsh-v0.3.0-rc.1，采集于 2026-12-13）。*
 
 # dsh-composer-history
 
-当前版本 `0.8.23`。
+当前版本 `0.8.30`。
 
 **像终端一样按 ↑ 找回历史——你打到一半的草稿一个字都不会丢。**
 
 DeepSeek Harness Web GUI 作曲器的输入历史层：边缘优先的方向键召回、浏览器本地持久化、`Ctrl+R` 反向搜索、片段与模板库，全部只落在普通草稿里。
 
-最近一次核验：DeepSeek Harness `dsh-v0.3.0-alpha.1`（2026-12-12）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.1`（2026-12-12）。
 
-[安装](#三步上手) · [配置](#配置) · [FAQ](#faq) · [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
+[安装](#三步上手) · [配置](#配置) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3366CC?style=flat-square&labelColor=2B3245)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.1%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#兼容性)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.1%20%3C0.4.0-4B67B4?style=flat-square&labelColor=2B3245)](#兼容性)
 [![npm](https://img.shields.io/npm/v/dsh-composer-history?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-composer-history)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-composer-history/ci.yml?branch=main&label=CI&style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-composer-history/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24.9-339933?style=flat-square&labelColor=2B3245)](#兼容性)
@@ -40,9 +41,9 @@ dsh plugin --profile <name> add dsh-composer-history
 
 ## 它是什么
 
-![dsh-composer-history 真实终端运行](https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-demo.gif)
+![dsh-composer-history 终端输出示意渲染](https://raw.githubusercontent.com/PerryLink/dsh-composer-history/main/docs/assets/dsh-composer-history-demo.gif)
 
-*本仓库一次真实运行的动图回放。*
+*示意动图（Illustrative mockup）：由本仓库真实命令输出渲染的示意帧，不是真实截图；上方 hero PNG 为 DSH Web UI 真实截图。*
 
 它把终端的输入历史搬进 DeepSeek Harness 的 Web 作曲器：光标在首行时按 ↑ 召回上一条你发过的消息，光标不在首行时 ↑/↓ 照常移动光标，绝不抢键。
 
@@ -300,6 +301,7 @@ harness 核心给每个 dsh 会话提供滑动上下文窗口——与 Claude Co
 | `historyScope` | `'session'` | 历史范围（`session` / `workspace`）：`workspace` 把其他已列表会话的用户消息排在当前会话之前 |
 | `persistHistory` | `true` | 把已发送消息追加到浏览器本地存储 |
 | `maxPersisted` | `200` | 持久化条目上限；`0` = 不限 |
+| `persistSensitive` | `false` | 允许把看似包含凭据的历史/洞察/片段写入明文 localStorage（默认跳过并由启动清理移除旧的凭据形态条目） |
 | `enableSearch` | `true` | 启用 `Ctrl+R` 反向搜索覆盖层 |
 | `searchKeys` | `['Ctrl+R']` | 打开搜索的组合键规格（修饰键 `Ctrl`/`Alt`/`Meta`/`Shift` + 键名）；非法规格会使浏览器 fiber 响亮失败 |
 | `searchCaseSensitive` | `false` | 搜索匹配是否区分字母大小写 |
@@ -380,6 +382,7 @@ profile patch 覆盖示例：
 
 ## 已知限制
 
+- **本地库为明文 localStorage。** 已发送消息、片段、模板与洞察以明文存于同源 `localStorage`；同源的任意脚本（包括其他插件或 XSS）都能读取。自动历史/洞察默认跳过凭据形态条目（sk-/ghp_/Bearer/PEM/JWT/密码赋值等），`persistSensitive: true` 才显式持久化；启动/配置加载时清理旧的凭据形态条目；Ctrl+R 搜索覆盖层的 **Clear stored data** 可一键清空四类本地数据。仍不要把需要保密的输入交给它，或使用不含敏感内容的浏览器 profile。
 - **作曲器 DOM 面。** 拦截锚定宿主私有 DOM：`[data-input-scroll]` 内的 contenteditable `div[data-composer-input]`（0.1.2-alpha.5 / 0.1.2-rc.1 及以后的宿主）。该形状并非公开 API（上游提案 C3 记载插件只能猜测宿主 DOM），未来宿主 DOM 变化可能让拦截静默失效——compat 工作流的 jsdom 冒烟针对打包产物重新断言该面。
 - **逻辑行 vs 视觉行。** 默认 `logical` 按 `\n` 判定（一条自动折行的长消息算一行）；`visual` 通过复制 contenteditable 表面计算盒的隐藏 mirror（每次边缘检查 O(行数·log n) 二分，按草稿/宽度 memoize）测量真实折行。mirror 测量需要真实布局引擎——纯 span 数学已单测覆盖；Lexical 作曲器上测得的 span 保持尽力而为（默认仍为 `logical`）。
 - **持久化历史按浏览器隔离。** 存储位于某一 origin 的 `localStorage`，不在浏览器或机器间同步。损坏载荷静默重置。
@@ -410,7 +413,7 @@ profile patch 覆盖示例：
 
 | 维度 | 状态 |
 |---|---|
-| 宿主 | DeepSeek Harness `dsh-v0.2.3-alpha.4`（2026-12-09 验证）：`engines.dsh >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`；完整门禁链 + profile 安装冒烟通过。 |
+| 宿主 | DeepSeek Harness `dsh-v0.3.0-rc.1`（2026-12-12 核验）：`engines.dsh >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0`；完整门禁链 + profile 安装冒烟通过。 |
 | Node | `^22.19.0 \|\| >=24.9.0` |
 | 平台 | 仅 Web GUI（客户端插件；浏览器本地存储；无网络、无原生代码） |
 | 模型 | 任意（不发模型请求——纯 UI 行为） |
@@ -450,7 +453,7 @@ pnpm run check:readmes # 五语 README 一致性门禁
 pnpm run verify:pack   # 发布文件齐全 + 被 package.json files[] 覆盖
 ```
 
-配图由 [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) 程序化生成（Pillow 画 hero，手写 SVG 画结构图），可重复执行：`python scripts/gen-readme-assets.py` 写出 `docs/assets/dsh-composer-history-hero-{zh,en}-{light,dark}.webp` 与 `docs/assets/dsh-composer-history-flow-v5-{light,dark}.svg`（hero 按语言本地化，结构图只有命令 token，五语共用）。
+hero 横幅 `docs/assets/dsh-composer-history-hero-real.png` 是 DSH Web UI 的真实截图（1440×900，dsh-v0.3.0-rc.1），拍的是真实会话里打开的 Ctrl+R 反向搜索浮层，采集命令与选择器记录在 [`capture.json`](capture.json)；结构图仍由 [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) 程序化生成（手写 SVG，只有命令 token，五语共用）。`python scripts/gen-readme-assets.py` 仍会写出 `docs/assets/dsh-composer-history-hero-{zh,en}-{light,dark}.webp` 与 `docs/assets/dsh-composer-history-flow-v5-{light,dark}.svg`；旧的合成 hero WebP 保留在 `docs/assets/` 中不删，但 README 已不再引用。
 
 Topics：`deepseek-harness` · `dsh` · `dsh-plugin` · `web-gui` · `input-history` · `keyboard-shortcuts` · `compaction` · `sliding-context` · `typescript`
 

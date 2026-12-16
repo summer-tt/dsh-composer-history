@@ -18,6 +18,13 @@ import { type StorageLike } from './history-store.js';
 import { type SnippetRecord } from './snippets.js';
 import { type TemplateRecord } from './templates.js';
 import { type UsageRecord } from './insights.js';
+/**
+ * Explicit user cleanup: replace all four browser-local namespaces with empty
+ * payloads. Used by the search overlay's "Clear stored data" action; leaves
+ * the plugin functional and keeps the versioned keys valid.
+ * @param storage - writable storage.
+ */
+export declare function clearStoredData(storage: StorageLike): void;
 /** Current backup envelope version; the first released format. */
 export declare const BACKUP_SCHEMA_VERSION = 1;
 /** The four persisted namespaces, oldest-first in each list. */

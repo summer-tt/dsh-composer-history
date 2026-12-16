@@ -220,7 +220,7 @@ describe('Chat-target history wiring (CP-7)', () => {
       const paste = Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Paste JSON')
       expect(paste).toBeDefined()
       paste!.click()
-      expect(pending).toHaveLength(3)
+      expect(pending).toHaveLength(4) // initial scrub, prompt, snippet and backup
       list.set({ ids: ['s2'], byId: { s2: { title: 'next', retainedBy: { mainView: 1 } } } })
       refresh!()
       expect(oldNotice.isConnected).toBe(false)
@@ -245,10 +245,10 @@ describe('Chat-target history wiring (CP-7)', () => {
       await Promise.resolve()
       expect(loadEntries(localStorage, STORE_KEY)).toEqual(['hello'])
       chat.publish('append', [N({ kind: 'user', seq: 2, content: [{ type: 'text', text: 'late' }] })])
-      expect(request).toHaveBeenCalledTimes(2)
+      expect(request).toHaveBeenCalledTimes(3) // initial scrub and two appends
       h.dispose()
       await Promise.resolve()
-      expect(request.mock.calls[1]![1].signal.aborted).toBe(true)
+      expect(request.mock.calls[2]![1].signal.aborted).toBe(true)
       expect(loadEntries(localStorage, STORE_KEY)).toEqual(['hello'])
     } finally {
       vi.unstubAllGlobals()
@@ -404,6 +404,84 @@ describe('Chat-target history wiring (CP-7)', () => {
       list.set(session('s1'))
       list.set(session('s2'))
       expect(shown.mock.calls).toEqual([[checkpoint.seq]])
+    } finally { h.dispose() }
+  })
+
+  it('uses only the matching summary event for recall and notices, without persisting it', () => {
+    const chat = chatTarget([hello])
+    const h = harness(sessionsList(mainSession()), { s1: chat })
+    const readWindow = chat.eventSource.getSnapshot
+    chat.eventSource.getSnapshot = () => ({ ...readWindow(), entries: [
+      { event: { type: 'compaction/summary', seq: 2, data: { summary: [{ type: 'text', text: 'ignored' }] } } },
+      { event: { type: 'compaction/summary', seq: 3, data: { summary: [
+        { type: 'text', text: 'first' }, { type: 'image' }, { type: 'text', text: ' second' },
+      ] } } },
+    ] })
+    try {
+      apply(h.ctx as unknown as Parameters<typeof apply>[0], { showCompactionNotice: true })
+      chat.publish('append', [N({ kind: 'compaction', seq: 4, summaryEventSeq: 3 })])
+      expect(document.body.textContent).toContain('first second')
+      expect(pressArrowUp(composerElement()).defaultPrevented).toBe(true)
+      expect(h.setDraft).toHaveBeenCalledWith('[compacted] first second')
+      expect(loadEntries(localStorage, STORE_KEY)).toEqual(['hello'])
+    } finally { h.dispose() }
+  })
+
+  it('leaves unavailable summaries out of recall and passes keys to the native handler', () => {
+    const chat = chatTarget([N({ kind: 'compaction', seq: 5, summaryEventSeq: null }),
+      N({ kind: 'compaction', seq: 6, summaryEventSeq: 2 })])
+    const h = harness(sessionsList(mainSession()), { s1: chat })
+    try {
+      apply(h.ctx as unknown as Parameters<typeof apply>[0])
+      const composer = composerElement()
+      const native = vi.fn()
+      composer.addEventListener('keydown', native)
+      expect(pressArrowUp(composer).defaultPrevented).toBe(false)
+      expect(native).toHaveBeenCalledTimes(1)
+      expect(h.setDraft).not.toHaveBeenCalled()
+    } finally { h.dispose() }
+  })
+
+  it('honors RC2 volatile settings before the form loads, refreshes and disposes subscriptions', () => {
+    const h = harness(sessionsList(mainSession()), { s1: chatTarget([hello]) })
+    const listeners = new Set<() => void>()
+    let persist = false
+    const ref = { get: () => persist, getSnapshot: () => persist, subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    } }
+    try {
+      apply(h.ctx as unknown as Parameters<typeof apply>[0], { persistHistory: ref } as unknown as Parameters<typeof apply>[1])
+      expect(loadEntries(localStorage, STORE_KEY)).toEqual([])
+      persist = true
+      for (const listen of listeners) listen()
+      expect(loadEntries(localStorage, STORE_KEY)).toEqual(['hello'])
+    } finally { h.dispose() }
+    expect(listeners.size).toBe(0)
+  })
+
+  it('consumes a main-view arrow once and leaves embedded, foreign, sessionless and canceled input alone', () => {
+    const h = harness(sessionsList(mainSession()), { s1: chatTarget([hello]) })
+    try {
+      apply(h.ctx as unknown as Parameters<typeof apply>[0])
+      const composer = composerElement()
+      const content = composer.parentElement!
+      content.dataset.conversationContent = ''
+      const native = vi.fn()
+      composer.addEventListener('keydown', native)
+      for (const [variant, id] of [['embedded', 's1'], ['main', 's2'], ['main', '']] as const) {
+        content.dataset.conversationVariant = variant
+        content.dataset.conversationSession = id
+        expect(pressArrowUp(composer).defaultPrevented).toBe(false)
+      }
+      content.dataset.conversationSession = 's1'
+      const canceled = new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true, bubbles: true })
+      canceled.preventDefault()
+      composer.dispatchEvent(canceled)
+      expect(h.setDraft).not.toHaveBeenCalled()
+      expect(pressArrowUp(composer).defaultPrevented).toBe(true)
+      expect(native).toHaveBeenCalledTimes(4)
+      expect(h.setDraft).toHaveBeenCalledExactlyOnceWith('hello')
     } finally { h.dispose() }
   })
 

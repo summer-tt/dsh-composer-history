@@ -45,10 +45,19 @@ interface SteeringMessageNode {
 interface CompactionSummaryNode {
     kind: 'compaction';
     seq: number;
-    summary: string | null;
+    summary?: string | null;
+    summaryEventSeq?: number | null;
 }
 /** The conversation node kinds the recall views project. */
 export type ConversationNode = UserMessageNode | SteeringMessageNode | CompactionSummaryNode;
+/** Resolve markers only against the loaded event window of the same Session. */
+export declare function withSummaries(nodes: readonly ConversationNode[], entries: readonly {
+    event: {
+        seq: number;
+        type: string;
+        data?: unknown;
+    };
+}[] | undefined): readonly ConversationNode[];
 /** Prefix marking an entry that came from a compaction checkpoint, not the composer. */
 export declare const COMPACTED_PREFIX = "[compacted] ";
 /**

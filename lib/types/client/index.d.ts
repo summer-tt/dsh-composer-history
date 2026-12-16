@@ -13,11 +13,8 @@
  * Lexical contenteditable DOM is written by the editor library during the
  * target phase and only carries the edit from the bubble phase on.
  *
- * Effective options resolve from three layers: the boot config (none today),
- * the host entry's live settings form through `ctx.configForms` (carrying the
- * composition base — cordis.yml — plus the profile's override layer), and the
- * schema defaults. The form arrives asynchronously; the wiring reinstalls on
- * every committed change.
+ * RC2 publishes synchronized volatile fields. Older hosts expose the
+ * effective options through the settings form after activation.
  * Sent messages are appended to a bounded browser-local history store so
  * recall survives reloads and reaches across sessions. Compaction
  * checkpoints (the harness's sliding-context summaries) join recall and
@@ -26,7 +23,7 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis';
 import { type ComposerHistoryConfig } from './config.js';
-export { Config, resolveConfig } from './config.js';
+export { resolveConfig } from './config.js';
 export type { ComposerHistoryConfig } from './config.js';
 export type { RecallEffect, RecallOptions, RecallState } from './recall.js';
 export { composerCaret, composerOf, composerText, setComposerCaret } from './composer-dom.js';
@@ -35,17 +32,7 @@ export type { ComposerElement } from './composer-dom.js';
 export declare const name = "dsh-composer-history";
 /** Services the interception reads; activation waits on them. */
 export declare const inject: string[];
-/**
- * Browser plugin body: resolve the effective options, wire the interception
- * host over the session/input/trigger services, keep the persisted history
- * store in sync with the current session's commits, and register the
- * window-capture listeners as one effect. The host entry's settings form is
- * observed; every committed option change tears the wiring down and reinstalls
- * it.
- * @param ctx - client root context.
- * @param config - plain partial config or host volatile references; live values
- *   arrive through configForms, while references use schema defaults at boot.
- */
+/** Unwrap RC2 field snapshots. Older get-only references still rely on configForms. */
 export declare function bootConfigOf(input: unknown): Partial<ComposerHistoryConfig>;
 export declare function apply(ctx: ClientContext, config?: Partial<ComposerHistoryConfig>): void;
 //# sourceMappingURL=index.d.ts.map

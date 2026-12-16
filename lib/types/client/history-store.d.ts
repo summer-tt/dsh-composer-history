@@ -38,7 +38,16 @@ export declare function saveEntries(storage: StorageLike, key: string, entries: 
  * @param cap - maximum stored entries, newest kept; 0 means unlimited.
  * @returns the entries actually added, in order.
  */
-export declare function appendEntries(storage: StorageLike, key: string, texts: readonly string[], cap: number): string[];
+export declare function appendEntries(storage: StorageLike, key: string, texts: readonly string[], cap: number, includeSensitive?: boolean): string[];
+/**
+ * Remove previously persisted entries that look like credentials unless the
+ * operator opted in to sensitive persistence. Returns the number removed.
+ * @param storage - readable and writable storage.
+ * @param key - storage key.
+ * @param includeSensitive - when true, leave existing entries untouched.
+ * @returns number of removed entries (0 when nothing changed).
+ */
+export declare function scrubSensitiveHistory(storage: StorageLike, key: string, includeSensitive?: boolean): number;
 /**
  * Wrap a DOM Storage in never-throw accessors: a disabled or full storage
  * (private mode, quota) degrades persistence to session lifetime instead of

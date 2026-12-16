@@ -13,11 +13,8 @@
  * Lexical contenteditable DOM is written by the editor library during the
  * target phase and only carries the edit from the bubble phase on.
  *
- * Effective options resolve from three layers: the boot config (none today),
- * the host entry's live settings form through `ctx.configForms` (carrying the
- * composition base — cordis.yml — plus the profile's override layer), and the
- * schema defaults. The form arrives asynchronously; the wiring reinstalls on
- * every committed change.
+ * RC2 publishes synchronized volatile fields. Older hosts expose the
+ * effective options through the settings form after activation.
  * Sent messages are appended to a bounded browser-local history store so
  * recall survives reloads and reaches across sessions. Compaction
  * checkpoints (the harness's sliding-context summaries) join recall and
@@ -37,20 +34,26 @@ import { composerCaret, composerOf, composerText, type ComposerElement } from '.
 import { createMirrorMeasurer, type MirrorMeasurer } from './visual-mirror.ts'
 import { hasActiveTriggerToken, effectiveKinds } from './recall.ts'
 import { HistoryExtractor } from './history-extract.ts'
-import { viewOfNodes, type ConversationNode } from './node-views.ts'
+import { viewOfNodes, withSummaries, type ConversationNode } from './node-views.ts'
 import { createSearchOverlay, type OverlayAction, type SearchOverlay } from './search-overlay.ts'
 import type { SearchEntry } from './search.ts'
 import { createCompactionNotice, type CompactionNotice } from './compaction-notice.ts'
 import { compactionAfter, latestCompactionSeq } from './compaction-watch.ts'
 import { chatNodes, chatSourceFor, type ChatTargetSource, type UiConversationFace } from './session-nodes.ts'
-import { STORE_KEY, appendEntries, loadEntries, safeStorage } from './history-store.ts'
+import { STORE_KEY, appendEntries, loadEntries, safeStorage, scrubSensitiveHistory } from './history-store.ts'
 import { loadSnippets, noteSnippetUse, parseSnippetCommand, saveCommandText, upsertSnippet, type SnippetRecord } from './snippets.ts'
 import { fillTemplate, loadTemplates } from './templates.ts'
-import { hintFor, hintText, noteUsage } from './insights.ts'
+import { hintFor, hintText, noteUsage, scrubSensitiveInsights } from './insights.ts'
 import { createDraftHint, createTransientNotice } from './notice.ts'
-import { exportBackupJson, importBackupJson, type ImportReport } from './backup.ts'
+import { clearStoredData, exportBackupJson, importBackupJson, type ImportReport } from './backup.ts'
+import { isSensitiveText } from './sensitive.ts'
 
-export { Config, resolveConfig } from './config.ts'
+// No `Config` export here: the Host face owns the schema. A Client face that
+// exports a Config schema keeps Cordis's own configuration and cannot receive
+// the Host-synced values — the client-modules boot then fails the entry with
+// "synced configuration requires the Host schema alone". `resolveConfig` and
+// the plain type remain exported for the compat workflow's artifact smoke.
+export { resolveConfig } from './config.ts'
 export type { ComposerHistoryConfig } from './config.ts'
 export type { RecallEffect, RecallOptions, RecallState } from './recall.ts'
 // Composer DOM face: exported so the compat workflow's jsdom web-behavior
@@ -80,6 +83,7 @@ interface PopupSelectFace {
 /** Origin of the Chat projection currently being published by the host. */
 interface SessionEventWindowFace {
   readonly revision: number
+  readonly entries?: readonly { event: { type: string; seq: number; data?: unknown } }[]
   readonly change:
     | { readonly kind: 'replace' | 'prepend' | 'settle-assistant' }
     | { readonly kind: 'append'; readonly entries: readonly { event: { type: string; seq: number } }[] }
@@ -137,32 +141,34 @@ function summarizeImport(report: ImportReport): string {
   return `backup imported: ${parts.join(', ')}`
 }
 
-/**
- * Browser plugin body: resolve the effective options, wire the interception
- * host over the session/input/trigger services, keep the persisted history
- * store in sync with the current session's commits, and register the
- * window-capture listeners as one effect. The host entry's settings form is
- * observed; every committed option change tears the wiring down and reinstalls
- * it.
- * @param ctx - client root context.
- * @param config - plain partial config or host volatile references; live values
- *   arrive through configForms, while references use schema defaults at boot.
- */
+interface SyncedField {
+  getSnapshot(): unknown
+  subscribe(listener: () => void): () => void
+}
+
+function syncedField(value: unknown): value is SyncedField {
+  return value !== null && typeof value === 'object'
+    && typeof (value as SyncedField).getSnapshot === 'function'
+    && typeof (value as SyncedField).subscribe === 'function'
+}
+
+/** Unwrap RC2 field snapshots. Older get-only references still rely on configForms. */
 export function bootConfigOf(input: unknown): Partial<ComposerHistoryConfig> {
   if (input !== null && typeof input === 'object') {
     const isReference = (value: unknown): boolean => value !== null
       && typeof value === 'object'
       && typeof (value as { get?: unknown }).get === 'function'
-    // DSH 0.2.1-rc.2 passes an object of field references, not just a single
-    // top-level reference. Neither shape can be parsed by the plain schema.
-    // The settings form still supplies the live plain values after mount.
-    if (isReference(input) || Object.values(input).some(isReference)) return {}
+    if (isReference(input)) return {}
+    return Object.fromEntries(Object.entries(input).flatMap(([key, value]) => {
+      if (syncedField(value)) return [[key, value.getSnapshot()]]
+      return isReference(value) ? [] : [[key, value]]
+    }))
   }
   return (input ?? {}) as Partial<ComposerHistoryConfig>
 }
 
 export function apply(ctx: ClientContext, config: Partial<ComposerHistoryConfig> = {}): void {
-  const fallback = resolveConfig(bootConfigOf(config))
+  const fields = Object.values(config as Record<string, unknown>).filter(syncedField)
   let storage: ReturnType<typeof safeStorage>
   try {
     storage = safeStorage(globalThis.localStorage)
@@ -179,15 +185,18 @@ export function apply(ctx: ClientContext, config: Partial<ComposerHistoryConfig>
     const lifetime = new AbortController()
     const form = ctx.configForms.get<ComposerHistoryConfig>(SETTINGS_ENTRY_ID)
     let disposeWiring: (() => void) | undefined
+    let previousOptions: string | undefined
 
     const install = (): void => {
       const snapshot = form.getSnapshot()
       // The host entry resolves its composition base (cordis.yml) plus the
       // profile override layer; before the first acceptance the boot config is
       // the effective value.
-      const options = snapshot.status === 'ready' && snapshot.value !== undefined
+      const options = fields.length === 0 && snapshot.status === 'ready' && snapshot.value !== undefined
         ? resolveConfig(snapshot.value)
-        : fallback
+        : resolveConfig(bootConfigOf(config))
+      const serialized = JSON.stringify(options)
+      if (serialized === previousOptions && fields.length > 0) return
       // Install first, tear the previous wiring down only after the new one
       // exists: a throwing install keeps the previous listeners alive instead
       // of leaving the composer with none (and never partially registers).
@@ -199,15 +208,18 @@ export function apply(ctx: ClientContext, config: Partial<ComposerHistoryConfig>
         return
       }
       const previous = disposeWiring
+      previousOptions = serialized
       disposeWiring = next
       previous?.()
     }
 
     install()
     const disposeForm = form.subscribe(install)
+    const disposeFields = fields.map(field => field.subscribe(install))
     return () => {
       lifetime.abort()
       disposeForm()
+      for (const dispose of disposeFields) dispose()
       disposeWiring?.()
       disposeWiring = undefined
     }
@@ -251,13 +263,15 @@ function installWiring(
   // pollute the sent-message store), the recall paths also admit compaction
   // checkpoint summaries when enabled — both shapes are cached per nodes
   // reference inside each extractor.
+  const summarized = (id: string, nodes: readonly ConversationNode[]) =>
+    withSummaries(nodes, sessions.binding?.(id)?.eventSource.getSnapshot().entries)
   const toViews = viewOfNodes
   const recallExtractor = new HistoryExtractor(
     effectiveKinds(options.includeKinds, options.includeCompactionSummaries),
     options.maxHistory,
     toViews,
   )
-  const persistExtractor = new HistoryExtractor(options.includeKinds, 0, toViews)
+  const persistExtractor = new HistoryExtractor(options.includeKinds.filter(kind => kind !== 'compaction'), 0, toViews)
   const extract = (nodes: readonly ConversationNode[], max: number): string[] => recallExtractor.extract(nodes, max)
   const extractPersist = (nodes: readonly ConversationNode[]): string[] => persistExtractor.extract(nodes, 0)
 
@@ -307,6 +321,13 @@ function installWiring(
     if (!started) run()
   }
 
+  if (storage !== undefined && !options.persistSensitive) {
+    write(() => {
+      scrubSensitiveHistory(storage, STORE_KEY)
+      scrubSensitiveInsights(storage)
+    })
+  }
+
   let transient = createTransientNotice()
   const hint = createDraftHint()
 
@@ -342,6 +363,10 @@ function installWiring(
       const text = saveCommandText(input.draft)
       if (text === '') {
         transient?.show(`snippet ${command.name}: nothing to save (draft after the command is empty)`, 'error')
+        return true
+      }
+      if (!options.persistSensitive && isSensitiveText(text)) {
+        transient?.show('snippet looks like it contains a credential; not saved (set persistSensitive: true to override)', 'error')
         return true
       }
       const scope = currentWorkspaceKey() || 'global'
@@ -477,7 +502,14 @@ function installWiring(
   }
 
   const host: ComposerHistoryHost = {
-    composerOf,
+    composerOf: target => {
+      const composer = composerOf(target)
+      const content = composer?.closest<HTMLElement>('[data-conversation-content]')
+      // An embedded editor and the blank home have their own input bindings.
+      if (content && (content.dataset.conversationVariant === 'embedded'
+        || !content.dataset.conversationSession || content.dataset.conversationSession !== currentSessionId())) return undefined
+      return composer
+    },
 
     sessionKey: () => currentSessionId(),
 
@@ -492,7 +524,7 @@ function installWiring(
       const id = currentSessionIdOf(sessions.list)
       if (id === undefined) return []
       const source = chatSourceFor(uiConversation, String(id))
-      return source === undefined ? [] : toViews(chatNodes(source))
+      return source === undefined ? [] : toViews(summarized(id, chatNodes(source)))
     },
 
     supplementalHistory: () => {
@@ -512,7 +544,7 @@ function installWiring(
           // source reads undefined and contributes nothing, exactly as before.
           const source = chatSourceFor(uiConversation, String(id))
           if (source === undefined) continue
-          parts.push(...extract(chatNodes(source), options.maxHistory))
+          parts.push(...extract(summarized(id, chatNodes(source)), options.maxHistory))
         }
       }
       return parts
@@ -569,6 +601,16 @@ function installWiring(
             { label: 'Copy JSON', onClick: copyBackup },
             { label: 'Import file', onClick: importBackupFile },
             { label: 'Paste JSON', onClick: importBackupPaste },
+            {
+              label: 'Clear stored data',
+              onClick: () => {
+                if (storage === undefined) return
+                write(() => {
+                  clearStoredData(storage)
+                  transient?.show('stored composer data cleared')
+                })
+              },
+            },
           ]
       overlay.open(composer, entries, options.searchCaseSensitive, actions)
     },
@@ -582,6 +624,7 @@ function installWiring(
   handle = createComposerHistory(hostWithSpans, options)
 
   const windowKeydown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
     const composer = host.composerOf(event.target)
     if (composer !== undefined) lastComposer = composer
     // Snippet commands consume Enter before the interceptor ever sees it:
@@ -624,9 +667,9 @@ function installWiring(
     if (texts.length === 0) return
     const sessionId = currentSessionId() ?? ''
     write(() => {
-      const added = appendEntries(storage, STORE_KEY, texts, options.maxPersisted)
+      const added = appendEntries(storage, STORE_KEY, texts, options.maxPersisted, options.persistSensitive)
       if (options.enableInsights) {
-        for (const text of added) noteUsage(storage, text, sessionId)
+        for (const text of added) noteUsage(storage, text, sessionId, options.persistSensitive)
       }
     })
   }
@@ -640,6 +683,9 @@ function installWiring(
     disposeSessionSub?.()
     disposeSessionSub = undefined
     activeSource = source
+    handle?.reset()
+    lastComposer = undefined
+    searchAnchor = undefined
     notice?.dispose()
     if (source === undefined || id === undefined) return
 
@@ -658,7 +704,7 @@ function installWiring(
       if (!window || window.revision <= initialRevision || window.change.kind !== 'append') return
       const appended = window.change.entries
       if (!appended.some(entry => entry.event.type === 'user/message')) return
-      const info = compactionAfter(nodes, lastCompactionSeq)
+      const info = compactionAfter(summarized(id, nodes), lastCompactionSeq)
       if (!info || !appended.some(entry => entry.event.seq === info.seq)) return
       lastCompactionSeq = info.seq
       notice.show(info)

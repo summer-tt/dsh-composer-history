@@ -52,11 +52,39 @@ interface SteeringMessageNode {
 interface CompactionSummaryNode {
   kind: 'compaction'
   seq: number
-  summary: string | null
+  summary?: string | null
+  summaryEventSeq?: number | null
 }
 
 /** The conversation node kinds the recall views project. */
 export type ConversationNode = UserMessageNode | SteeringMessageNode | CompactionSummaryNode
+
+/** Resolve markers only against the loaded event window of the same Session. */
+export function withSummaries(
+  nodes: readonly ConversationNode[],
+  entries: readonly { event: { seq: number; type: string; data?: unknown } }[] | undefined,
+): readonly ConversationNode[] {
+  if (!entries || !nodes.some(node => node.kind === 'compaction' && node.summaryEventSeq != null)) return nodes
+  const summaries = new Map<number, string>()
+  for (const { event } of entries) {
+    if (event.type !== 'compaction/summary') continue
+    const data = event.data
+    if (!data || typeof data !== 'object' || !('summary' in data) || !Array.isArray(data.summary)) continue
+    const blocks: readonly unknown[] = data.summary
+    const texts: string[] = []
+    const valid = blocks.every(block => {
+      if (!block || typeof block !== 'object' || !('type' in block)) return false
+      if (block.type !== 'text') return true
+      if (!('text' in block) || typeof block.text !== 'string') return false
+      texts.push(block.text)
+      return true
+    })
+    if (valid && texts.join('').trim()) summaries.set(event.seq, texts.join(''))
+  }
+  return nodes.map(node => node.kind === 'compaction' && node.summaryEventSeq != null
+    ? { ...node, summary: summaries.get(node.summaryEventSeq) ?? null }
+    : node)
+}
 
 /** Prefix marking an entry that came from a compaction checkpoint, not the composer. */
 export const COMPACTED_PREFIX = '[compacted] '
@@ -84,7 +112,7 @@ export function viewOfNode(node: ConversationNode): HistoryNodeView | undefined 
     // fell outside the loaded window — nothing recallable.
     case 'compaction': {
       const summary = node.summary
-      if (summary === null || summary.trim() === '') return undefined
+      if (typeof summary !== 'string' || summary.trim() === '') return undefined
       return { kind: node.kind, texts: [COMPACTED_PREFIX + summary] }
     }
     default:
